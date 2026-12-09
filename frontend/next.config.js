@@ -174,6 +174,4 @@ const sentryWebpackPluginOptions = {
 
 const baseConfig = withMDX(nextConfig)
 
-module.exports = process.env.NEXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN
-  ? require('@sentry/nextjs').withSentryConfig(baseConfig, sentryWebpackPluginOptions)
-  : baseConfig
+module.exports = baseConfig
