@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import rateLimit from '@fastify/rate-limit'
@@ -71,4 +72,17 @@ await app.register(rateLimit, {
 await app.register(healthRoutes)
 await app.register(authRoutes)
 
-app.listen({ port: parseInt(process.env.PORT ?? '3004', 10), host: '0.0.0.0' })
+// En Vercel (serverless) este handler es el entrypoint de la función:
+// nunca se llama a `listen()` (no hay puerto real y Fastify falla al
+// resolver `server.address()` sobre el server shim del runtime).
+// Patrón oficial de Fastify para serverless: `ready()` + emitir `request`
+// sobre `app.server`. Fuera de Vercel (`npm start`, `npm run dev`, Docker)
+// se escucha igual que siempre.
+export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  await app.ready()
+  app.server.emit('request', req, res)
+}
+
+if (!process.env.VERCEL) {
+  app.listen({ port: parseInt(process.env.PORT ?? '3004', 10), host: '0.0.0.0' })
+}
