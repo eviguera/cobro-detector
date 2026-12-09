@@ -442,7 +442,16 @@ GRANT SELECT (id, user_id, company_id, file_name, file_type, file_url,
 DROP POLICY IF EXISTS anomalies_select_own ON anomalies;
 DROP POLICY IF EXISTS anomalies_insert_own ON anomalies;
 DROP POLICY IF EXISTS anomalies_update_own ON anomalies;
-CREATE POLICY anomalies_select_own ON anomalies FOR SELECT USING ((SELECT auth.uid()) = user_id);
+CREATE POLICY anomalies_select_own ON anomalies FOR SELECT USING (
+  (SELECT auth.uid()) = anomalies.user_id
+  AND EXISTS (
+    SELECT 1
+      FROM public.analyses a
+     WHERE a.id = anomalies.analysis_id
+       AND a.status = 'completed'
+       AND a.user_id = (SELECT auth.uid())
+  )
+);
 CREATE POLICY anomalies_insert_own ON anomalies FOR INSERT WITH CHECK ((SELECT auth.uid()) = user_id);
 
 -- api_keys
@@ -496,13 +505,13 @@ CREATE POLICY api_logs_select_own ON api_logs FOR SELECT USING ((SELECT auth.uid
 
 CREATE OR REPLACE FUNCTION handle_new_user()
 RETURNS TRIGGER
-SET search_path = 'public'
+SET search_path = ''
 AS $$
 BEGIN
-  INSERT INTO profiles (id, email, full_name)
+  INSERT INTO public.profiles (id, email, full_name)
   VALUES (NEW.id, NEW.email, NEW.raw_user_meta_data->>'full_name');
 
-  INSERT INTO credits (user_id, total, used)
+  INSERT INTO public.credits (user_id, total, used)
   VALUES (NEW.id, 1, 0);
 
   RETURN NEW;
@@ -552,39 +561,63 @@ CREATE TRIGGER analyses_updated_at BEFORE UPDATE ON analyses
 CREATE SCHEMA IF NOT EXISTS internal;
 
 -- verify_api_key (core: SECURITY DEFINER en schema privado)
-CREATE OR REPLACE FUNCTION internal.verify_api_key(key_text TEXT)
-RETURNS TABLE (
-  valid BOOLEAN,
-  key_id UUID,
-  user_id UUID,
-  permissions TEXT[],
-  rate_limit INTEGER
-)
-SET search_path = 'public'
-AS $$
+-- digest() de pgcrypto vive en `extensions` (Supabase) o en `public`
+-- (Postgres vanilla): se resuelve el schema efectivo al aplicar y se
+-- califica; el cuerpo corre con search_path=''.
+DO $$
 DECLARE
-  hash TEXT;
-  key_record api_keys%ROWTYPE;
+  v_digest_schema TEXT;
 BEGIN
-  hash := encode(digest(key_text, 'sha256'), 'hex');
-
-  SELECT * INTO key_record FROM api_keys
-  WHERE key_hash = hash AND is_active = true
-  AND (expires_at IS NULL OR expires_at > NOW());
-
-  IF key_record.id IS NOT NULL THEN
-    UPDATE api_keys SET last_used_at = NOW() WHERE id = key_record.id;
-    RETURN QUERY SELECT
-      true::BOOLEAN, key_record.id, key_record.user_id,
-      key_record.permissions, 1000;
-  ELSE
-    RETURN QUERY SELECT
-      false::BOOLEAN, NULL::UUID, NULL::UUID, NULL::TEXT[], 0;
+  SELECT n.nspname INTO v_digest_schema
+    FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+   WHERE p.proname = 'digest'
+     AND pg_catalog.pg_get_function_identity_arguments(p.oid) = 'text, text'
+   ORDER BY CASE n.nspname WHEN 'extensions' THEN 0 WHEN 'public' THEN 1 ELSE 2 END
+   LIMIT 1;
+  IF v_digest_schema IS NULL THEN
+    RAISE EXCEPTION 'pgcrypto: no se encontró digest(text, text) en extensions/public';
   END IF;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+  EXECUTE pg_catalog.format($fmt$
+    CREATE OR REPLACE FUNCTION internal.verify_api_key(key_text TEXT)
+    RETURNS TABLE (
+      valid BOOLEAN,
+      key_id UUID,
+      user_id UUID,
+      permissions TEXT[],
+      rate_limit INTEGER
+    )
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = ''
+    AS $body$
+    DECLARE
+      hash TEXT;
+      key_record public.api_keys%%ROWTYPE;
+    BEGIN
+      hash := pg_catalog.encode(%I.%I(key_text, 'sha256'), 'hex');
 
--- verify_api_key (wrapper público: SECURITY DEFINER, necesario para auth sin sesión)
+      SELECT * INTO key_record
+        FROM public.api_keys
+       WHERE key_hash = hash AND is_active = true
+         AND (expires_at IS NULL OR expires_at > pg_catalog.now());
+
+      IF key_record.id IS NOT NULL THEN
+        UPDATE public.api_keys SET last_used_at = pg_catalog.now() WHERE id = key_record.id;
+        RETURN QUERY SELECT
+          true::BOOLEAN, key_record.id, key_record.user_id,
+          key_record.permissions, 1000;
+      ELSE
+        RETURN QUERY SELECT
+          false::BOOLEAN, NULL::UUID, NULL::UUID, NULL::TEXT[], 0;
+      END IF;
+    END;
+    $body$
+  $fmt$, v_digest_schema, 'digest');
+END $$;
+
+-- verify_api_key (wrapper público: SECURITY DEFINER; EXECUTE solo
+-- authenticated/service_role, sin anon — ver grants en SECTION 9)
 CREATE OR REPLACE FUNCTION public.verify_api_key(key_text TEXT)
 RETURNS TABLE (
   valid BOOLEAN,
@@ -593,7 +626,7 @@ RETURNS TABLE (
   permissions TEXT[],
   rate_limit INTEGER
 )
-SET search_path = 'public'
+SET search_path = ''
 AS $$
 BEGIN
   RETURN QUERY SELECT * FROM internal.verify_api_key(key_text);
@@ -603,14 +636,14 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- consume_credit (core: SECURITY DEFINER en schema privado)
 CREATE OR REPLACE FUNCTION internal.consume_credit(p_user_id UUID, p_company_id UUID DEFAULT NULL)
 RETURNS BOOLEAN
-SET search_path = 'public'
+SET search_path = ''
 AS $$
 DECLARE
-  credit_row credits%ROWTYPE;
+  credit_row public.credits%ROWTYPE;
   left_credits INTEGER;
 BEGIN
   SELECT * INTO credit_row
-  FROM credits
+  FROM public.credits
   WHERE user_id = p_user_id
     AND (p_company_id IS NULL AND company_id IS NULL
          OR company_id = p_company_id)
@@ -625,7 +658,7 @@ BEGIN
     RETURN FALSE;
   END IF;
 
-  UPDATE credits SET used = used + 1, updated_at = NOW()
+  UPDATE public.credits SET used = used + 1, updated_at = pg_catalog.now()
   WHERE id = credit_row.id;
 
   RETURN TRUE;
@@ -645,12 +678,12 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- can_access_company (core: SECURITY DEFINER en schema privado)
 CREATE OR REPLACE FUNCTION internal.can_access_company(company_uuid UUID)
 RETURNS BOOLEAN
-SET search_path = 'public'
+SET search_path = ''
 AS $$
 DECLARE
   company_accountant UUID;
 BEGIN
-  SELECT accountant_id INTO company_accountant FROM companies WHERE id = company_uuid;
+  SELECT accountant_id INTO company_accountant FROM public.companies WHERE id = company_uuid;
   RETURN company_accountant = auth.uid();
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
@@ -685,7 +718,8 @@ REVOKE ALL ON SCHEMA internal FROM PUBLIC;
 GRANT USAGE ON SCHEMA internal TO authenticated;
 
 -- Wrappers públicos
-GRANT EXECUTE ON FUNCTION public.verify_api_key(TEXT) TO anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.verify_api_key(TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.verify_api_key(TEXT) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.consume_credit(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_access_company(UUID) TO authenticated;
 
@@ -710,26 +744,26 @@ CREATE OR REPLACE FUNCTION public.add_credits(p_user_id UUID, p_amount INTEGER)
 RETURNS VOID
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = 'public'
+SET search_path = ''
 AS $$
 BEGIN
   IF p_amount IS NULL OR p_amount = 0 THEN
     RETURN;
   END IF;
 
-  PERFORM pg_advisory_xact_lock(hashtextextended(p_user_id::text, 0));
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user_id::text, 0));
 
-  UPDATE credits
-     SET total = total + p_amount, updated_at = NOW()
+  UPDATE public.credits
+     SET total = total + p_amount, updated_at = pg_catalog.now()
    WHERE id = (
-     SELECT id FROM credits
+     SELECT id FROM public.credits
       WHERE user_id = p_user_id AND company_id IS NULL
       ORDER BY created_at, id
       LIMIT 1
    );
 
   IF NOT FOUND THEN
-    INSERT INTO credits (user_id, company_id, total, used)
+    INSERT INTO public.credits (user_id, company_id, total, used)
     VALUES (p_user_id, NULL, p_amount, 0);
   END IF;
 END;
@@ -749,13 +783,13 @@ CREATE OR REPLACE FUNCTION public.confirm_order_paid(
 ) RETURNS BOOLEAN
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = 'public'
+SET search_path = ''
 AS $$
 DECLARE
   v_user UUID;
   v_credits INTEGER;
 BEGIN
-  UPDATE orders
+  UPDATE public.orders
      SET status = 'paid',
          mp_payment_id = p_mp_payment_id,
          mp_status = p_mp_status,
@@ -782,29 +816,73 @@ GRANT EXECUTE ON FUNCTION public.confirm_order_paid(UUID, TEXT, TEXT, TEXT, TEXT
 -- SECTION 10: VIEWS (with security_invoker)
 -- =============================================
 
+-- Columnas explícitas (nunca `o.*`/`a.*`): un `*` filtraba llaves DEK/IV y
+-- JSONB grandes vía analyses_with_company y multiplicaba filas vía el join
+-- a credits sin filtrar (fan-out en usuarios multi-fila).
 DROP VIEW IF EXISTS orders_with_credits;
 CREATE VIEW orders_with_credits WITH (security_invoker = true) AS
   SELECT
-    o.*,
+    o.id,
+    o.user_id,
+    o.company_id,
+    o.plan,
+    o.credits_purchased,
+    o.amount_clp,
+    o.status,
+    o.payment_provider,
+    o.payment_reference,
+    o.recovered_amount,
+    o.fee_percentage,
+    o.mp_preference_id,
+    o.mp_payment_id,
+    o.mp_status,
+    o.mp_detail,
+    o.metadata,
+    o.success_plan_active,
+    o.created_at,
+    o.updated_at,
     p.email,
     p.full_name,
     p.business_name,
     c.total AS credits_total,
     c.used  AS credits_used,
     (c.total - c.used) AS credits_available
-  FROM orders o
-  JOIN profiles p ON p.id = o.user_id
-  JOIN credits  c ON c.user_id = o.user_id;
+  FROM public.orders o
+  JOIN public.profiles p ON p.id = o.user_id
+  JOIN public.credits  c ON c.user_id = o.user_id AND c.company_id IS NULL;
+
+REVOKE ALL ON public.orders_with_credits FROM PUBLIC, anon;
+GRANT SELECT ON public.orders_with_credits TO authenticated, service_role;
 
 DROP VIEW IF EXISTS analyses_with_company;
 CREATE VIEW analyses_with_company WITH (security_invoker = true) AS
   SELECT
-    a.*,
+    a.id,
+    a.user_id,
+    a.company_id,
+    a.file_name,
+    a.file_type,
+    a.file_url,
+    a.bank,
+    a.period_start,
+    a.period_end,
+    a.total_transactions,
+    a.anomalies_count,
+    a.recoverable_amount,
+    a.status,
+    a.plan,
+    a.created_at,
+    a.updated_at,
+    a.file_deleted_at,
+    a.storage_driver,
     c.company_name,
     c.business_name AS company_business_name,
     c.rut AS company_rut
-  FROM analyses a
-  LEFT JOIN companies c ON c.id = a.company_id;
+  FROM public.analyses a
+  LEFT JOIN public.companies c ON c.id = a.company_id;
+
+REVOKE ALL ON public.analyses_with_company FROM PUBLIC, anon;
+GRANT SELECT ON public.analyses_with_company TO authenticated, service_role;
 
 -- outgoing_webhooks
 
@@ -941,7 +1019,7 @@ CREATE OR REPLACE FUNCTION handle_referral_signup()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = 'public'
+SET search_path = ''
 AS $$
 DECLARE
   ref_code TEXT;
@@ -949,16 +1027,19 @@ DECLARE
 BEGIN
   ref_code := NEW.raw_user_meta_data ->> 'referral_code';
   IF ref_code IS NOT NULL AND ref_code != '' THEN
-    SELECT id INTO v_referrer_id FROM profiles WHERE referral_code = ref_code;
+    SELECT id INTO v_referrer_id FROM public.profiles WHERE referral_code = ref_code;
     IF v_referrer_id IS NOT NULL AND v_referrer_id != NEW.id THEN
-      INSERT INTO referrals (referrer_id, referred_email, referred_user_id, referral_code, status, completed_at)
+      INSERT INTO public.referrals (referrer_id, referred_email, referred_user_id, referral_code, status, completed_at)
       VALUES (v_referrer_id, NEW.email, NEW.id, ref_code, 'completed', NOW());
-      UPDATE profiles SET referral_code = generate_referral_code()
+      UPDATE public.profiles SET referral_code = public.generate_referral_code()
       WHERE id = NEW.id AND referral_code IS NULL;
-      UPDATE credits SET total = total + 1 WHERE user_id = v_referrer_id;
+      -- Un solo crédito y solo en la fila personal: add_credits opera
+      -- sobre company_id IS NULL (antes el UPDATE sumaba 1 a TODAS las
+      -- filas de créditos del referrer, multi-fila incluida).
+      PERFORM public.add_credits(v_referrer_id, 1);
       -- Antes: `WHERE referrer_id = referrer_id` (tautología / ambigüedad
       -- columna-variable): marcaba filas de cualquier referrer.
-      UPDATE referrals SET credits_awarded = true
+      UPDATE public.referrals SET credits_awarded = true
       WHERE referrals.referrer_id = v_referrer_id AND referrals.referred_user_id = NEW.id;
     END IF;
   END IF;
@@ -980,11 +1061,11 @@ CREATE OR REPLACE FUNCTION ensure_referral_code()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = 'public'
+SET search_path = ''
 AS $$
 BEGIN
   IF NEW.referral_code IS NULL THEN
-    NEW.referral_code := generate_referral_code();
+    NEW.referral_code := public.generate_referral_code();
   END IF;
   RETURN NEW;
 END;
@@ -1236,7 +1317,7 @@ BEGIN
      SET status = 'error'
    WHERE id = p_analysis_id
      AND user_id = auth.uid()
-     AND status <> 'completed';
+     AND status IN ('pending', 'processing');
   GET DIAGNOSTICS updated = ROW_COUNT;
   RETURN updated;
 END;
@@ -1264,17 +1345,32 @@ CREATE OR REPLACE FUNCTION public.get_analysis_report(p_analysis_id UUID)
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  r public.analyses%ROWTYPE;
   v_json JSONB;
+  v_heavy JSONB;
 BEGIN
-  SELECT * INTO r FROM public.analyses
-   WHERE id = p_analysis_id AND user_id = (SELECT auth.uid());
+  -- Paso 1: solo columnas livianas/escalares (+ estado para el paywall).
+  SELECT pg_catalog.to_jsonb(t) INTO v_json
+    FROM (
+      SELECT a.id, a.user_id, a.company_id, a.file_name, a.file_type, a.file_url,
+             a.storage_path, a.storage_driver, a.file_deleted_at, a.plan,
+             a.credit_consumed_at, a.bank, a.period_start, a.period_end,
+             a.total_transactions, a.anomalies_count, a.recoverable_amount,
+             a.status, a.created_at, a.updated_at
+        FROM public.analyses a
+       WHERE a.id = p_analysis_id AND a.user_id = (SELECT auth.uid())
+    ) t;
   IF NOT FOUND THEN RETURN NULL; END IF;
 
-  v_json := to_jsonb(r) - 'encryption_key_base64' - 'encryption_key_iv';
-
-  IF COALESCE(r.status, '') <> 'completed' THEN
-    v_json := v_json - 'anomalies' - 'raw_data' - 'ai_summary';
+  -- Paso 2: columnas JSONB/grandes solo si el paywall libera el reporte.
+  -- Nunca se seleccionan encryption_key_base64 ni encryption_key_iv.
+  IF COALESCE(v_json ->> 'status', '') = 'completed' THEN
+    SELECT pg_catalog.to_jsonb(h) INTO v_heavy
+      FROM (
+        SELECT a.raw_data, a.anomalies, a.ai_summary
+          FROM public.analyses a
+         WHERE a.id = p_analysis_id AND a.user_id = (SELECT auth.uid())
+      ) h;
+    v_json := v_json || v_heavy;
   END IF;
   RETURN v_json;
 END;
@@ -1365,10 +1461,11 @@ CREATE INDEX IF NOT EXISTS payment_events_order_id_idx ON public.payment_events 
 -- Estados acotados (NOT VALID: no bloquea ni escanea la tabla al crearlos).
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'analyses_status_check') THEN
-    ALTER TABLE public.analyses ADD CONSTRAINT analyses_status_check
-      CHECK (status IN ('processing', 'completed', 'awaiting_payment', 'error')) NOT VALID;
-  END IF;
+  -- Incluye 'pending' (insert inicial de analysis-svc). Se recrea siempre:
+  -- una versión previa sin 'pending' no debe sobrevivir a este sync.
+  ALTER TABLE public.analyses DROP CONSTRAINT IF EXISTS analyses_status_check;
+  ALTER TABLE public.analyses ADD CONSTRAINT analyses_status_check
+    CHECK (status IN ('pending', 'processing', 'completed', 'awaiting_payment', 'error')) NOT VALID;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orders_status_check') THEN
     ALTER TABLE public.orders ADD CONSTRAINT orders_status_check
       CHECK (status IN ('pending', 'paid', 'failed', 'refunded')) NOT VALID;

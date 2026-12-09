@@ -99,3 +99,58 @@ describe('SupabaseOrderRepositoryAdapter.updateStatus (compare-and-swap)', () =>
     })
   })
 })
+
+/**
+ * Stub para lecturas simples: from(...).select(...).eq(...).single()
+ */
+function findStub(result: { data: unknown; error: { code?: string; message: string } | null }) {
+  const single = vi.fn().mockResolvedValue(result)
+  const query: Record<string, unknown> = {
+    select: vi.fn(() => query),
+    eq: vi.fn(() => query),
+    single,
+  }
+  const from = vi.fn(() => query)
+  return { client: { from } as never, single }
+}
+
+describe('SupabaseOrderRepositoryAdapter.findById / findByExternalRef', () => {
+  const NOT_FOUND = { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' }
+
+  it('findById devuelve la orden cuando existe', async () => {
+    const stub = findStub({ data: { id: ORDER_ID, status: 'pending' }, error: null })
+    const adapter = new SupabaseOrderRepositoryAdapter(stub.client)
+
+    await expect(adapter.findById(ORDER_ID)).resolves.toMatchObject({ id: ORDER_ID })
+  })
+
+  it('findById devuelve null solo ante PGRST116 (ninguna fila)', async () => {
+    const stub = findStub({ data: null, error: NOT_FOUND })
+    const adapter = new SupabaseOrderRepositoryAdapter(stub.client)
+
+    await expect(adapter.findById(ORDER_ID)).resolves.toBeNull()
+  })
+
+  // Regresión: antes cualquier error devolvía null y el webhook respondía
+  // 200 ante un pago aprobado sin acreditar (error != "no existe").
+  it('findById lanza ante un error distinto de PGRST116', async () => {
+    const stub = findStub({ data: null, error: { code: '500', message: 'connection reset' } })
+    const adapter = new SupabaseOrderRepositoryAdapter(stub.client)
+
+    await expect(adapter.findById(ORDER_ID)).rejects.toThrow('Error fetching order: connection reset')
+  })
+
+  it('findByExternalRef devuelve null solo ante PGRST116', async () => {
+    const stub = findStub({ data: null, error: NOT_FOUND })
+    const adapter = new SupabaseOrderRepositoryAdapter(stub.client)
+
+    await expect(adapter.findByExternalRef(ORDER_ID)).resolves.toBeNull()
+  })
+
+  it('findByExternalRef lanza ante un error distinto de PGRST116 (el webhook debe reintentar)', async () => {
+    const stub = findStub({ data: null, error: { code: 'ECONNRESET', message: 'socket hang up' } })
+    const adapter = new SupabaseOrderRepositoryAdapter(stub.client)
+
+    await expect(adapter.findByExternalRef(ORDER_ID)).rejects.toThrow('Error fetching order: socket hang up')
+  })
+})
