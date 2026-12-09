@@ -7,7 +7,7 @@ npm run dev           # Servidor de desarrollo Next.js (localhost:3000)
 npm test              # Tests unitarios Jest (src/lib/**/*.test.ts, *.spec.ts)
 npm run test:e2e      # Tests E2E Playwright (setear E2E_URL para local)
 npm run test:e2e:ui   # Playwright UI mode
-npm run lint          # ESLint via next lint (eslint.config.mjs flat config)
+npm run lint          # ESLint via next lint (.eslintrc.json, eslint-config-next 14)
 npm run build         # Build de producción
 ```
 
@@ -67,7 +67,7 @@ npm run build         # Build de producción
 - `next.config.js` tiene `ignoreBuildErrors: true` porque `@supabase/ssr` v0.10.3 tiene un bug de inferencia de tipos que hace que las queries de tabla retornen `never`. NO quitar esto hasta actualizar supabase-ssr.
 - Workaround: `src/lib/supabase/db.ts` exporta un helper `tables(client)` que castea via `as any` para evitar el bug. Siempre usar este helper para acceso a DB del lado servidor en vez de `supabase.from()` directamente.
 - Los tipos de dominio están en `src/domain/index.ts` (NO en `src/types/database.types.ts`). Si se agregan o modifican tipos en los microservicios, actualizar `src/domain/index.ts`.
-- ESLint usa `eslint-config-next` (extiende `next/core-web-vitals` + `next/typescript`). Flat config en `eslint.config.mjs`.
+- ESLint usa `eslint-config-next` 14 (extiende `next/core-web-vitals` + `next/typescript`) vía `next lint`, con config legada en `.eslintrc.json` (sin flat config).
 - `next lint` puede pedir configuración interactiva en CI — usar `npx next lint` en vez de `npm run lint` para evitarlo.
 
 ## Quirks de React / Next.js
