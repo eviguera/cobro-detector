@@ -24,3 +24,41 @@ describe('SupabaseCreditRepositoryAdapter.addCredits', () => {
     await expect(adapter.addCredits('user-1', 5)).rejects.toThrow('Error adding credits: boom')
   })
 })
+
+/**
+ * Stub para getCredits: from('credits').select('*').eq(...).single()
+ */
+function adapterWithFind(result: { data: unknown; error: { code?: string; message: string } | null }) {
+  const single = vi.fn().mockResolvedValue(result)
+  const query: Record<string, unknown> = {
+    select: vi.fn(() => query),
+    eq: vi.fn(() => query),
+    single,
+  }
+  const client = { from: vi.fn(() => query) } as never
+  return new SupabaseCreditRepositoryAdapter(client)
+}
+
+describe('SupabaseCreditRepositoryAdapter.getCredits', () => {
+  const NOT_FOUND = { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' }
+
+  it('devuelve los créditos cuando existen', async () => {
+    const adapter = adapterWithFind({ data: { user_id: 'user-1', total: 3, used: 1 }, error: null })
+
+    await expect(adapter.getCredits('user-1')).resolves.toMatchObject({ total: 3 })
+  })
+
+  it('devuelve null solo ante PGRST116 (ninguna fila)', async () => {
+    const adapter = adapterWithFind({ data: null, error: NOT_FOUND })
+
+    await expect(adapter.getCredits('user-1')).resolves.toBeNull()
+  })
+
+  // Mismo patrón que findById/findByExternalRef en orders: un error real
+  // no es "sin créditos"; debe lanzar para que el webhook reintente.
+  it('lanza ante un error distinto de PGRST116', async () => {
+    const adapter = adapterWithFind({ data: null, error: { code: '500', message: 'connection reset' } })
+
+    await expect(adapter.getCredits('user-1')).rejects.toThrow('Error fetching credits: connection reset')
+  })
+})

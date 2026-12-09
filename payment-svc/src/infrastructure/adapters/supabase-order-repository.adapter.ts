@@ -31,7 +31,14 @@ export class SupabaseOrderRepositoryAdapter implements OrderRepository {
       .eq('id', id)
       .single()
 
-    if (error || !data) return null
+    // PGRST116 = ninguna fila. Cualquier otro error (timeout, 5xx, red)
+    // debe LANZAR: si el caller lo trata como "no existe", un pago
+    // aprobado se pierde en silencio en vez de reintentarlo el webhook.
+    if (error) {
+      if (error.code === 'PGRST116') return null
+      throw new Error(`Error fetching order: ${error.message}`)
+    }
+    if (!data) return null
     return data as unknown as Order
   }
 
@@ -42,7 +49,11 @@ export class SupabaseOrderRepositoryAdapter implements OrderRepository {
       .eq('id', id)
       .single()
 
-    if (error || !data) return null
+    if (error) {
+      if (error.code === 'PGRST116') return null
+      throw new Error(`Error fetching order: ${error.message}`)
+    }
+    if (!data) return null
     return data as unknown as Pick<Order, 'id' | 'user_id' | 'credits_purchased' | 'status' | 'plan'>
   }
 

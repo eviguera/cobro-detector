@@ -12,7 +12,13 @@ export class SupabaseCreditRepositoryAdapter implements CreditRepository {
       .eq('user_id', userId)
       .single()
 
-    if (error || !data) return null
+    // PGRST116 = ninguna fila. Cualquier otro error debe LANZAR: tratarlo
+    // como "sin créditos" haría que un pago aprobado no se acreditara.
+    if (error) {
+      if (error.code === 'PGRST116') return null
+      throw new Error(`Error fetching credits: ${error.message}`)
+    }
+    if (!data) return null
     return data as unknown as Credit
   }
 
