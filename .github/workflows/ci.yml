@@ -92,6 +92,13 @@ jobs:
         run: npm test
         working-directory: frontend
 
+      - name: Build frontend
+        run: npm run build
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy-anon-key
+
   # -----------------------------------------------------------
   # 3. Lint (incremental): instala deps por servicio y ejecuta linters
   #    disponibles. Se mantiene continue-on-error mientras se limpia la
