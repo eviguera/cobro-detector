@@ -51,8 +51,8 @@ jobs:
         working-directory: ${{ matrix.service }}
 
       - name: Run tests
-        # `--if-present`: api-svc todavía no tiene suite de tests. Sin esto el
-        # job falla con "Missing script: test" y deja el CI en rojo permanente.
+        # `--if-present`: los servicios pueden no tener suite de tests todavía.
+        # Sin esto el job falla con "Missing script: test" y deja el CI en rojo.
         run: npm test --if-present
         working-directory: ${{ matrix.service }}
         env:

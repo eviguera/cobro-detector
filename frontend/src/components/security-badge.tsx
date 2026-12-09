@@ -15,29 +15,29 @@ const SECURITY_FEATURES: SecurityFeature[] = [
     icon: Lock,
     title: 'SSL/TLS',
     description: 'Conexión cifrada',
-    iconColor: 'text-blue-600 dark:text-blue-400',
-    cardBg: 'bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/40',
+    iconColor: 'text-primary',
+    cardBg: 'bg-accent border border-primary/20',
   },
   {
     icon: ShieldCheck,
     title: 'AES-256',
     description: 'Encriptación de datos',
-    iconColor: 'text-emerald-600 dark:text-emerald-400',
-    cardBg: 'bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/40',
+    iconColor: 'text-success-600',
+    cardBg: 'bg-success-50 border border-success-500/20',
   },
   {
     icon: Database,
     title: 'Datos en Chile',
     description: 'Almacenamiento local',
-    iconColor: 'text-purple-600 dark:text-purple-400',
-    cardBg: 'bg-purple-50 dark:bg-purple-900/20 border border-purple-100 dark:border-purple-800/40',
+    iconColor: 'text-brand-400',
+    cardBg: 'bg-brand-50 border border-brand-500/20',
   },
   {
     icon: Trash2,
     title: 'Auto-eliminación',
     description: 'CSV se elimina tras procesar',
-    iconColor: 'text-amber-600 dark:text-amber-400',
-    cardBg: 'bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-800/40',
+    iconColor: 'text-warning-600',
+    cardBg: 'bg-warning-50 border border-warning-500/20',
   },
 ]
 
@@ -61,10 +61,10 @@ export function SecurityBadge({ variant = 'grid', className }: SecurityBadgeProp
   if (variant === 'compact') {
     return (
       <div
-        className={`inline-flex items-center gap-2.5 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 text-xs font-semibold ${className ?? ''}`}
+        className={`inline-flex items-center gap-2.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold ${className ?? ''}`}
       >
-        <ShieldCheck className="w-3 h-3 text-emerald-500" />
-        <span className="text-muted-foreground dark:text-gray-300">Conexión segura · AES-256 · SSL/TLS</span>
+        <ShieldCheck className="w-3 h-3 text-success-600" />
+        <span className="text-muted-foreground">Conexión segura · AES-256 · SSL/TLS</span>
       </div>
     )
   }
@@ -77,7 +77,7 @@ export function SecurityBadge({ variant = 'grid', className }: SecurityBadgeProp
         {SECURITY_FEATURES.map((feature, i) => (
           <div
             key={feature.title}
-            className={`flex items-center gap-3 py-2 border-b border-gray-100 dark:border-gray-700/40 ${
+            className={`flex items-center gap-3 py-2 border-b border-border ${
               i === SECURITY_FEATURES.length - 1 ? 'border-b-0' : ''
             } ${i === 0 ? 'pt-2' : ''} ${i === SECURITY_FEATURES.length - 1 ? 'pb-0' : ''}`}
           >

@@ -18,7 +18,7 @@ Base de datos PostgreSQL gestionada con Supabase. Esquema base en `frontend/supa
 - **Schemas**: `public` (expuesto a REST API) + `internal` (privado, solo accesible desde funciones/wrappers)
 - **Auth**: Supabase Auth → `auth.users` → triggers (`handle_new_user`, referidos) → `profiles`/`credits`
 - **RLS**: habilitado en tablas de usuario/dominio (core + `outgoing_webhooks`, `referrals`, `anomaly_feedback`, `events`/`product_events` vista, `claim_tracking`, `payment_events` sin acceso a usuarios finales). Revisar políticas/grants efectivos antes de asumir.
-- **Vistas**: `orders_with_credits`, `analyses_with_company` (`security_invoker=true`) y `product_events` (compatibilidad sobre `events`)
+- **Vistas**: `orders_with_credits`, `analyses_with_company` y `product_events` (compatibilidad sobre `events`) — las tres con `security_invoker=true` desde 2026-11-23. Sin esa opción la vista corre con permisos del owner y salta el RLS de `events`.
 - **RPCs/seguridad**: operaciones sensibles de dinero/paywall/reportes vía funciones `SECURITY DEFINER`/wrappers controlados (`confirm_order_paid`, `add_credits`, `charge_analysis_credit`, `refund_analysis_credit`, `get_analysis_report`, `mark_analysis_failed`, idempotencia `payment_events`, etc.). `internal.*` no ejecutable por usuarios finales.
 - **Nota**: el conteo exacto de tablas/políticas/triggers evoluciona con migraciones (2026-11+ añade `payment_events`, endurece `analyses`/paywall y reconcilia telemetría); no confiar en cifras históricas fijas.
 
@@ -319,7 +319,7 @@ RLS: SELECT/INSERT/UPDATE (auth.uid() = user_id)
 | success_charges | `auth.uid() = user_id` | `auth.uid() = user_id` | `auth.uid() = user_id` | — |
 | company_members | `auth.uid() = user_id` | `auth.uid() = user_id` | `auth.uid() = user_id` | `auth.uid() = user_id` |
 | success_plans | `auth.uid() = user_id` | `auth.uid() = user_id` | `auth.uid() = user_id` | — |
-| api_logs | ❌ SIN RLS | — | — | — |
+| api_logs | ✅ RLS `auth.uid() = user_id` | ✅ propia | — | — |
 
 **Patrón**: Todas las políticas usan `auth.uid() = user_id` excepto `companies` que usa `accountant_id`.
 
@@ -438,7 +438,7 @@ GRANT EXECUTE ON FUNCTION internal.can_access_company(UUID) TO authenticated;
 
 1. **`handle_new_user` y funciones de referidos en `public` (SECURITY DEFINER)** — ejecución revocada donde aplica, pero conviene revisar owner/ubicación y estandarizar `search_path` calificado en toda función.
 2. **Drift base vs migraciones/prod** — `frontend/supabase/schema.sql` y `supabase/migrations/*` deben mantenerse reconciliados; `20261110000200_analyses_paywall.sql` es breaking y su aplicación en cloud debe coordinarse con deploy. Validar objetos/grants efectivos por entorno.
-3. **Telemetría** — canon `events` con `product_events` como vista de compatibilidad (reconciliación 2026-11-19). Alinear productores/consumidores y catálogo de `event_type`.
+3. **Telemetría** — canon `events` con `product_events` como vista de compatibilidad (reconciliación 2026-11-19, corregida el 2026-11-23 con `security_invoker=true`). Alinear productores/consumidores y catálogo de `event_type`.
 4. **Escalabilidad operativa** — retención/particionado/archivado y jobs de limpieza para tablas append-only (`events`, `api_logs`, `payment_events`, `anomalies`, etc.) y control de JSONB grande en `analyses`; validar índices con `EXPLAIN (ANALYZE, BUFFERS)` y monitorear bloat/vacuum.
 5. **Histórico resuelto (verificar en prod)** — RLS/`updated_at`/triggers/`search_path` en partes del esquema, pero no asumir sin revalidar tras cambios o en entornos rezagados.
 

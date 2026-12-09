@@ -64,7 +64,7 @@ npm run build         # Build de producción
 
 ## Quirks de TypeScript
 
-- `next.config.js` tiene `ignoreBuildErrors: true` porque `@supabase/ssr` v0.10.3 tiene un bug de inferencia de tipos que hace que las queries de tabla retornen `never`. NO quitar esto hasta actualizar supabase-ssr.
+- `next.config.js` tiene `ignoreBuildErrors: false` (verificado 2026-11-23). El build estricto es el gate; si `@supabase/ssr` rompe tipos, usar `npm run typecheck:ci` como gate estable sin relajar el build. (La afirmación histórica de `true` estaba obsoleta.)
 - Workaround: `src/lib/supabase/db.ts` exporta un helper `tables(client)` que castea via `as any` para evitar el bug. Siempre usar este helper para acceso a DB del lado servidor en vez de `supabase.from()` directamente.
 - Los tipos de dominio están en `src/domain/index.ts` (NO en `src/types/database.types.ts`). Si se agregan o modifican tipos en los microservicios, actualizar `src/domain/index.ts`.
 - ESLint usa `eslint-config-next` 14 (extiende `next/core-web-vitals` + `next/typescript`) vía `next lint`, con config legada en `.eslintrc.json` (sin flat config).

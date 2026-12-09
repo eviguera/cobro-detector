@@ -27,29 +27,31 @@ async function main() {
   console.log('1. Verificando migraciones SQL...')
   const migrationFiles = [
     'supabase/schema.sql',
+    '../supabase/migrations',
   ]
 
   for (const file of migrationFiles) {
-    const exists = fs.existsSync(path.join(process.cwd(), file))
+    const fullPath = path.join(process.cwd(), file)
+    const exists = fs.existsSync(fullPath)
     check(exists, `Migración existe: ${file}`)
-    if (exists) {
-      const content = fs.readFileSync(path.join(process.cwd(), file), 'utf8')
+    if (exists && fs.statSync(fullPath).isDirectory()) {
+      const sqlFiles = fs.readdirSync(fullPath).filter(f => f.endsWith('.sql'))
+      check(sqlFiles.length > 0, `${file} contiene migraciones .sql`)
+    } else if (exists) {
+      const content = fs.readFileSync(fullPath, 'utf8')
       check(content.length > 100, `${file} tiene contenido`)
     }
   }
 
-  // 2. Verificar endpoints API
+  // 2. Verificar endpoints API.
+  // La lógica de negocio vive en los microservicios; el frontend solo
+  // conserva los route handlers de storage (URLs prefirmadas / wrap-key).
   console.log('\n2. Verificando endpoints API...')
   const apiEndpoints = [
-    'src/app/api/analyze/route.ts',
-    'src/app/api/payments/create/route.ts',
-    'src/app/api/payments/webhook/route.ts',
-    'src/app/api/payments/unlock-report/route.ts',
-    'src/app/api/documents/complaint-letter/route.ts',
-    'src/app/api/documents/complaint-letter/pdf/route.ts',
-    'src/app/api/companies/route.ts',
-    'src/app/api/companies/[id]/route.ts',
-    'src/app/api/v1/analyses/[id]/route.ts',
+    'src/app/api/storage/upload-url/route.ts',
+    'src/app/api/storage/download-url/route.ts',
+    'src/app/api/storage/object/route.ts',
+    'src/app/api/storage/wrap-key/route.ts',
   ]
 
   for (const endpoint of apiEndpoints) {
@@ -69,11 +71,16 @@ async function main() {
 
   if (typesExists) {
     const content = fs.readFileSync(path.join(process.cwd(), dbTypesPath), 'utf8')
-    const requiredTables = ['profiles', 'credits', 'orders', 'analyses', 'anomalies', 'payment_methods', 'success_charges', 'companies', 'api_keys', 'api_logs']
+    // database.types.ts cubre las tablas usadas directamente por el frontend.
+    // El resto (payment_methods, success_charges, api_logs, payment_events…)
+    // se maneja en los microservicios con service_role y no se chequea acá.
+    const requiredTables = ['profiles', 'credits', 'orders', 'analyses', 'anomalies', 'companies', 'api_keys', 'company_members', 'events', 'claim_tracking']
     for (const table of requiredTables) {
       check(content.includes(table), `Tipo existe para tabla: ${table}`)
     }
   }
+  // Los tipos de dominio de la app viven acá (no en database.types.ts).
+  check(fs.existsSync('src/domain/index.ts'), 'Tipos de dominio en src/domain/index.ts')
 
   // 4. Verificar librerías instaladas
   console.log('\n4. Verificando librerías...')

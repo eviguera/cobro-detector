@@ -301,7 +301,7 @@ export default function LandingPage() {
             </p>
             <ul className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
               {['Santander', 'BCI', 'Banco de Chile', 'BancoEstado', 'Itaú', 'Scotiabank', 'Security'].map((bank) => (
-                <li key={bank} className="font-display text-sm font-medium text-muted-foreground/80">
+                <li key={bank} className="font-display text-sm font-medium text-muted-foreground">
                   {bank}
                 </li>
               ))}
@@ -322,7 +322,7 @@ export default function LandingPage() {
           <ol className="mt-10 grid gap-5 md:grid-cols-3">
             {STEPS.map((step, index) => (
               <li key={step.title} className="relative rounded-lg border border-border bg-card p-6">
-                <span className="absolute right-5 top-5 font-mono text-xs font-semibold text-muted-foreground/50">
+                <span className="absolute right-5 top-5 font-mono text-xs font-semibold text-muted-foreground/70">
                   0{index + 1}
                 </span>
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">

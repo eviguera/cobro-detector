@@ -161,4 +161,19 @@ const nextConfig = {
   },
 }
 
-module.exports = withMDX(nextConfig);
+const sentryWebpackPluginOptions = {
+  // Suprimir logs del plugin en build.
+  silent: true,
+  // No subir source maps si no hay org/project (evita warnings en dev).
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  // No fallar el build si no hay auth token.
+  disableServerWebpackPlugin: !process.env.SENTRY_AUTH_TOKEN,
+  disableClientWebpackPlugin: !process.env.SENTRY_AUTH_TOKEN,
+}
+
+const baseConfig = withMDX(nextConfig)
+
+module.exports = process.env.NEXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN
+  ? require('@sentry/nextjs').withSentryConfig(baseConfig, sentryWebpackPluginOptions)
+  : baseConfig

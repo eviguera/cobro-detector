@@ -13,7 +13,7 @@ export function LogoutButton() {
   return (
     <button
       onClick={handleLogout}
-      className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/50 rounded-xl transition-all duration-200"
+      className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground dark:hover:text-foreground hover:bg-secondary dark:hover:bg-secondary/60 rounded-xl transition-all duration-200"
     >
       <LogOut className="w-3.5 h-3.5" />
       Cerrar sesión

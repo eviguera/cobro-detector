@@ -106,6 +106,12 @@ Migración versionada: `supabase/migrations/20261109_security_hardening.sql` (id
 | 3 | `supabase/migrations/20261110000200_analyses_paywall.sql` | **junto con el deploy** de microservicios + frontend | **Sí**: revoca INSERT/UPDATE y recorta SELECT en `analyses`; un frontend viejo que haga `insert({status})` o `select('*')` deja de funcionar |
 | 4 | `supabase/migrations/20261113000000_fase0_integridad.sql` | ya aplicada en producción (2026-11-13) | No (crea `events` si falta y la RPC `mark_analysis_failed`, ambas aditivas) |
 | 5 | `supabase/migrations/20261113100000_payment_webhook_idempotency.sql` | ya aplicada en producción (2026-11-13) | No (crea `payment_events` + RPCs de dedup; aplicar ANTES de desplegar payment-svc nuevo) |
+| 6 | `supabase/migrations/20261113110000_analyses_storage_driver.sql` | aplicar antes de usar el driver `s3` | No (aditiva: columna `storage_driver` + CHECK) |
+| 7 | `supabase/migrations/20261119000000_reconcile_product_events.sql` | aplicar en ventana corta | Sí: `DROP TABLE product_events CASCADE` si existe como tabla; requiere verificar dependencias |
+| 8 | `supabase/migrations/20261119000100_db_hardening_scalability.sql` | aplicar en ventana (índices) | No funcional, pero los índices no son `CONCURRENTLY`: bloquean escrituras |
+| 9 | `supabase/migrations/20261123000000_db_hardening_fixes.sql` | **aplicar junto con este deploy** | Sí: corrige `product_events` (security_invoker), refund de empresa, paywall y secreto de webhooks |
+
+> `./scripts/apply-prod-migration.sh chain` aplica ahora las 9 migraciones en orden. Verificar siempre `supabase_migrations.schema_migrations` en cada entorno: la nube puede ir por detrás del repo.
 
 > Nota (2026-11-13): las migraciones 2 y 3 se renombraron con versión completa (`20261110000100`/`20261110000200`) para que `schema_align` ordene antes que `paywall` en instalaciones nuevas por nombre de archivo.
 

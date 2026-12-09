@@ -3,7 +3,7 @@ import { XCircle, ArrowLeft, RefreshCw } from 'lucide-react'
 import Link from 'next/link'
 
 interface Props {
-  searchParams: { order?: string }
+  searchParams: Promise<{ order?: string }>
 }
 
 export const metadata: Metadata = { title: 'Pago fallido' }
@@ -12,11 +12,11 @@ export default function PagoFallidoPage({ searchParams: _searchParams }: Props) 
   return (
     <div className="min-h-screen bg-muted/50 flex items-center justify-center p-6">
       <div className="bg-card rounded-2xl border border-border p-10 max-w-md w-full text-center shadow-sm">
-        <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
-          <XCircle className="w-8 h-8 text-red-600" />
+        <div className="w-16 h-16 bg-danger-100 rounded-full flex items-center justify-center mx-auto mb-6">
+          <XCircle className="w-8 h-8 text-danger-600" />
         </div>
         
-        <h1 className="text-2xl font-bold text-foreground mb-3">Pago no procesado</h1>
+        <h1 className="text-2xl font-display font-semibold tracking-tight text-foreground mb-3">Pago no procesado</h1>
         <p className="text-muted-foreground mb-8">
           No se pudo completar el pago. No se realizó ningún cargo. Puedes intentarlo nuevamente con otro método de pago.
         </p>
@@ -34,7 +34,7 @@ export default function PagoFallidoPage({ searchParams: _searchParams }: Props) 
         <div className="flex flex-col gap-3">
           <Link
             href="/precios"
-            className="flex items-center justify-center gap-2 py-3 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-colors"
+            className="flex items-center justify-center gap-2 py-3 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary/90 transition-colors"
           >
             <RefreshCw className="w-4 h-4" />
             Intentar nuevamente

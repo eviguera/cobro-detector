@@ -41,7 +41,6 @@ elif [ "$1" = "chain" ]; then
     "$MIGRATIONS_DIR/20261119000000_reconcile_product_events.sql"
     "$MIGRATIONS_DIR/20261119000100_db_hardening_scalability.sql"
     "$MIGRATIONS_DIR/20261123000000_db_hardening_fixes.sql"
-    "$MIGRATIONS_DIR/20261208000000_db_hardening2_p0.sql"
   )
 else
   FILES=()

@@ -63,7 +63,7 @@ export default function PaywallButton({ analysisId, recoverableAmount, fileName 
     <button
       onClick={handlePay}
       disabled={loading || chargeAmount <= 0}
-      className="w-full py-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-semibold text-sm transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-60"
+      className="w-full py-3 bg-warning-500 hover:bg-warning-600 text-white rounded-xl font-semibold text-sm transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-60"
     >
       {loading ? (
         <><Loader2 className="w-4 h-4 animate-spin" /> Redirigiendo a MercadoPago...</>

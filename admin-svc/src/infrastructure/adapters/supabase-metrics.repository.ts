@@ -5,18 +5,18 @@ export class SupabaseMetricsRepository implements MetricsRepository {
   constructor(private readonly supabase: SupabaseClient) {}
 
   async getDashboardMetrics(): Promise<DashboardMetrics> {
-    const [usersResult, analysesResult, ordersResult, anomaliesResult] = await Promise.all([
+    const [usersResult, anomaliesResult, analysesResult, ordersResult] = await Promise.all([
       this.supabase.from('profiles').select('id', { count: 'exact', head: true }),
+      this.supabase.from('anomalies').select('id', { count: 'exact', head: true }),
       this.supabase.from('analyses').select('id, status, user_id, recoverable_amount'),
       this.supabase.from('orders').select('amount_clp, status').eq('status', 'paid'),
-      this.supabase.from('anomalies').select('id', { count: 'exact', head: true }),
     ])
 
     const totalUsers = usersResult.count ?? 0
     const analyses = analysesResult.data ?? []
     const totalAnalyses = analyses.length
-    // Antes hardcodeado a 0; pendiente servir métricas desde un rollup para
-    // evitar el full scan de analyses/orders en cada render del dashboard
+    // Antes estaba hardcodeado a 0. Pendiente: servir métricas desde un rollup
+    // para evitar el full scan de analyses/orders en cada render del dashboard.
     const totalAnomalies = anomaliesResult.count ?? 0
     const totalRecovered = analyses.reduce((sum, a) => sum + ((a as Record<string, unknown>).recoverable_amount as number || 0), 0)
     const revenue = (ordersResult.data ?? []).reduce((sum, o) => sum + ((o as Record<string, unknown>).amount_clp as number || 0), 0)

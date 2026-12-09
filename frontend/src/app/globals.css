@@ -142,18 +142,28 @@
 
     --success-50: #081f18;
     --success-100: #0a2e22;
+    --success-200: #0e3d2c;
     --success-500: #2fbd8b;
     --success-600: #4fd3a4;
     --success-700: #7ce3bd;
     --warning-50: #241a05;
     --warning-100: #312306;
+    --warning-200: #3a2a08;
     --warning-500: #e5a13a;
     --warning-600: #f0b95f;
     --danger-50: #260d0d;
     --danger-100: #331111;
+    --danger-200: #3d1414;
     --danger-500: #f07070;
     --danger-600: #f59090;
     --danger-700: #fbb4b4;
+
+    /* Acento dorado (badges de plan Platino) */
+    --accent-gold-50: #241a05;
+    --accent-gold-100: #312306;
+    --accent-gold-400: #fbbf24;
+    --accent-gold-500: #f59e0b;
+    --accent-gold-600: #f0b95f;
 
     --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
     --shadow-md: 0 8px 20px -8px rgba(0, 0, 0, 0.6);

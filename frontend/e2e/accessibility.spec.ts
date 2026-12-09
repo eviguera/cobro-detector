@@ -38,17 +38,7 @@ interface AllowlistEntry {
   reason: string
 }
 
-const ALLOWLIST: Record<string, AllowlistEntry[]> = {
-  '/': [
-    {
-      rule: 'color-contrast',
-      reason:
-        'Hero stats de la landing (`.text-muted-foreground/80` en frontend/src/app/page.tsx) ' +
-        'quedan en 3.96:1 vs 4.5:1 requerido. Preexistente y fuera del territorio de tests; ' +
-        'se corrige en una tarea de frontend. Pendiente: ver TODO de a11y en el informe.',
-    },
-  ],
-}
+const ALLOWLIST: Record<string, AllowlistEntry[]> = {}
 
 function allowedRules(route: string): Set<string> {
   const bypass = process.env.A11Y_NO_ALLOWLIST === '1'

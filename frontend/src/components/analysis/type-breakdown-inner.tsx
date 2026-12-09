@@ -1,15 +1,8 @@
 'use client'
 
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts'
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
+import type { ChartConfig } from '@/components/ui/chart'
 import { formatCLP } from '@/lib/utils'
 import type { FindingGroup } from '@/lib/analysis-insights'
 
@@ -17,7 +10,11 @@ export interface TypeBreakdownProps {
   groups: FindingGroup[]
 }
 
-const COLORS = ['#ef4444', '#f59e0b', '#3b6df6', '#8b5cf6', '#10b981', '#0ea5e9']
+const COLORS = ['var(--danger-500)', 'var(--accent-gold-500)', 'var(--brand-500)', 'var(--success-500)', 'var(--brand-300)', 'var(--warning-500)']
+
+const chartConfig: ChartConfig = {
+  amount: { label: 'Monto recuperable', color: 'var(--brand-500)' },
+}
 
 function compact(value: number): string {
   if (value >= 1_000_000) {
@@ -50,7 +47,7 @@ export function TypeBreakdownInner({ groups }: TypeBreakdownProps) {
       </div>
 
       <div className="min-h-[210px] w-full flex-1" role="img" aria-label={`Distribución del monto recuperable. ${summary}`}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ChartContainer config={chartConfig} className="min-h-[210px]">
           <BarChart data={data} layout="vertical" margin={{ top: 0, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid horizontal={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
             <XAxis
@@ -68,28 +65,14 @@ export function TypeBreakdownInner({ groups }: TypeBreakdownProps) {
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip
-              cursor={{ fill: 'hsl(var(--muted) / 0.5)' }}
-              content={({ active, payload }) => {
-                if (!active || !payload?.length) return null
-                const item = payload[0].payload as { name: string; amount: number; count: number; share: number }
-                return (
-                  <div className="rounded-xl border border-border bg-card px-3 py-2 text-xs shadow-lift">
-                    <p className="font-semibold text-foreground">{item.name}</p>
-                    <p className="mt-0.5 text-muted-foreground">
-                      {formatCLP(item.amount)} · {item.count} hallazgo{item.count === 1 ? '' : 's'} · {item.share}%
-                    </p>
-                  </div>
-                )
-              }}
-            />
+            <ChartTooltip cursor={{ fill: 'hsl(var(--muted) / 0.5)' }} content={<ChartTooltipContent />} />
             <Bar dataKey="amount" isAnimationActive={false} radius={[0, 6, 6, 0]} barSize={18}>
               {data.map((entry, index) => (
                 <Cell key={entry.name} fill={COLORS[index % COLORS.length]} />
               ))}
             </Bar>
           </BarChart>
-        </ResponsiveContainer>
+        </ChartContainer>
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3 text-2xs text-muted-foreground">

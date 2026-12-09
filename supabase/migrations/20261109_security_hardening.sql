@@ -10,6 +10,9 @@
 --   (o `npx supabase db push` con el proyecto linkeado)
 -- =============================================
 
+-- Transaccional para no dejar grants a medias si falla una sentencia.
+BEGIN;
+
 -- 1. profiles: el usuario solo puede editar columnas de perfil.
 -- Sin esto, cualquier usuario autenticado podía hacer
 --   UPDATE profiles SET is_admin = true
@@ -238,3 +241,5 @@ BEGIN
     GRANT EXECUTE ON FUNCTION internal.can_access_company(UUID) TO service_role;
   END IF;
 END $$;
+
+COMMIT;
