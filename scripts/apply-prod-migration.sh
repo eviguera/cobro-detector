@@ -25,18 +25,22 @@ fi
 # (solo hardening 20261109). Pasar nombres/paths de migración para aplicar otros,
 # p.ej.:
 #   ./scripts/apply-prod-migration.sh 20261110000100_analyses_schema_align.sql 20261110000200_analyses_paywall.sql
-# o "chain" para aplicar la cadena conocida post-hardening en orden de nombre.
+# o "chain" para aplicar TODA la cadena post-hardening en orden de nombre.
 if [ "$#" -eq 0 ]; then
   FILES=("$MIGRATIONS_DIR/20261109_security_hardening.sql")
 elif [ "$1" = "chain" ]; then
   # Cadena relevante (idempotente donde aplique). Requiere ventana coordinada con
   # deploy para 20261110000200_analyses_paywall.sql (breaking).
   FILES=(
+    "$MIGRATIONS_DIR/20261109_security_hardening.sql"
     "$MIGRATIONS_DIR/20261110000100_analyses_schema_align.sql"
     "$MIGRATIONS_DIR/20261110000200_analyses_paywall.sql"
     "$MIGRATIONS_DIR/20261113000000_fase0_integridad.sql"
     "$MIGRATIONS_DIR/20261113100000_payment_webhook_idempotency.sql"
     "$MIGRATIONS_DIR/20261113110000_analyses_storage_driver.sql"
+    "$MIGRATIONS_DIR/20261119000000_reconcile_product_events.sql"
+    "$MIGRATIONS_DIR/20261119000100_db_hardening_scalability.sql"
+    "$MIGRATIONS_DIR/20261123000000_db_hardening_fixes.sql"
   )
 else
   FILES=()

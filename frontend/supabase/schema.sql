@@ -1,9 +1,11 @@
 -- =============================================
 -- COBRO DETECTOR — CONSOLIDATED SCHEMA
 -- =============================================
--- Single authoritative schema. Supersedes all previous migration files.
--- Apply this file in Supabase SQL Editor for fresh installs.
--- Run with: supabase db push (local) or via SQL Editor (production).
+-- Schema base para instalaciones nuevas. Aplicar TAMBIÉN las migraciones de
+-- supabase/migrations/ en orden de nombre: este archivo contiene el estado
+-- final consolidado, pero las migraciones siguen siendo el historial
+-- autoritativo de cambios en entornos ya desplegados.
+-- No asumir grants efectivos solo de este archivo: verificar en information_schema.
 -- =============================================
 
 -- =============================================
@@ -418,15 +420,23 @@ DROP POLICY IF EXISTS analyses_update_own ON analyses;
 DROP POLICY IF EXISTS analyses_delete_own ON analyses;
 CREATE POLICY analyses_select_own ON analyses FOR SELECT USING ((SELECT auth.uid()) = user_id);
 CREATE POLICY analyses_insert_own ON analyses FOR INSERT WITH CHECK ((SELECT auth.uid()) = user_id);
--- HARDENED (2026-11): UPDATE limitado a la columna `status` (retry/error recovery de UI).
--- El service role persiste el resto (anomalías, resumen, métricas).
-CREATE POLICY analyses_update_own ON analyses FOR UPDATE TO authenticated
-  USING ((SELECT auth.uid()) = user_id)
-  WITH CHECK ((SELECT auth.uid()) = user_id);
+-- HARDENED (2026-11-23): el cliente NO puede actualizar `analyses`.
+-- Los cambios de status los hace el worker/webhook con service_role.
+-- (Antes existía analyses_update_own + GRANT UPDATE(status): permitía
+--  marcar 'completed' y saltarse el paywall de reportes.)
 CREATE POLICY analyses_delete_own ON analyses FOR DELETE USING ((SELECT auth.uid()) = user_id);
--- Solo la columna status es actualizable por el usuario (permission denied en el resto).
-REVOKE UPDATE ON analyses FROM authenticated;
-GRANT UPDATE (status) ON analyses TO authenticated;
+-- Grants por columna (mismo estado que 20261110000200_analyses_paywall.sql).
+-- Nunca exponer anomalies/raw_data/ai_summary ni las llaves de cifrado.
+REVOKE INSERT, UPDATE, SELECT ON public.analyses FROM authenticated, anon;
+GRANT INSERT (user_id, company_id, file_name, file_type, file_url,
+              storage_path, encryption_key_iv, encryption_key_base64, plan,
+              storage_driver)
+  ON public.analyses TO authenticated;
+GRANT SELECT (id, user_id, company_id, file_name, file_type, file_url,
+              bank, period_start, period_end, total_transactions,
+              anomalies_count, recoverable_amount, status, plan,
+              created_at, updated_at, file_deleted_at, storage_driver)
+  ON public.analyses TO authenticated;
 
 -- anomalies
 DROP POLICY IF EXISTS anomalies_select_own ON anomalies;
@@ -751,6 +761,7 @@ BEGIN
          mp_status = p_mp_status,
          mp_detail = p_mp_detail
    WHERE id = p_order_id
+     AND status <> 'paid'
      AND (p_expected_status IS NULL OR status = p_expected_status)
   RETURNING user_id, credits_purchased INTO v_user, v_credits;
 
@@ -831,24 +842,19 @@ SET search_path = 'public'
 AS $$
 DECLARE
   wh RECORD;
-  payload JSONB;
 BEGIN
   IF NEW.status = 'completed' AND (OLD.status IS NULL OR OLD.status != 'completed') THEN
-    payload = jsonb_build_object(
-      'event', 'analysis.completed',
-      'analysis_id', NEW.id,
-      'anomalies_count', NEW.anomalies_count,
-      'recoverable_amount', NEW.recoverable_amount,
-      'bank', NEW.bank,
-      'file_name', NEW.file_name,
-      'timestamp', NOW()
-    );
     FOR wh IN
       SELECT * FROM outgoing_webhooks
       WHERE user_id = NEW.user_id AND is_active = true AND 'analysis.completed' = ANY(events)
     LOOP
+      -- HARDENED (2026-11-23): el secreto HMAC NO viaja por pg_notify.
+      -- El canal es global; url/secret se consultan con service_role.
       PERFORM pg_notify('outgoing_webhook', jsonb_build_object(
-        'webhook_id', wh.id, 'url', wh.url, 'secret', wh.secret, 'payload', payload
+        'webhook_id', wh.id,
+        'analysis_id', NEW.id,
+        'event', 'analysis.completed',
+        'timestamp', NOW()
       )::text);
     END LOOP;
   END IF;
@@ -1080,7 +1086,10 @@ CREATE POLICY events_insert_own ON public.events
 REVOKE UPDATE, DELETE ON public.events FROM anon, authenticated;
 
 -- Compatibilidad: código histórico usa `product_events`.
-CREATE OR REPLACE VIEW public.product_events AS
+-- security_invoker es OBLIGATORIO: sin él la vista corre con permisos del
+-- owner (postgres) y evita/se salta el RLS de events (cross-tenant read/write).
+CREATE OR REPLACE VIEW public.product_events
+WITH (security_invoker = true) AS
   SELECT id, user_id, event_type, metadata, created_at
   FROM public.events;
 
@@ -1236,9 +1245,140 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.mark_analysis_failed(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.mark_analysis_failed(UUID) TO authenticated;
 
--- Nota: las migraciones 20261110000200_analyses_paywall.sql y posteriores
--- introducen endurecimiento breaking (revocación/restricción de columnas en
--- analyses, paywall RPCs charge/refund/get_analysis_report y grants asociados).
--- Para instalaciones existentes aplicar migraciones en orden y coordinar el
--- deploy; para alinear este schema con el estado post-paywall final, incorporar
--- explícitamente esos cambios según el estado del entorno.
+-- ============================================================
+-- ESTADO FINAL POST-PAYWALL / HARDENING (consolidado 2026-11-23)
+-- Equivale a 20261110000200 + 20261123 coronados en schema.sql,
+-- para que una instalación nueva no nazca con el paywall abierto.
+-- ============================================================
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'analyses_plan_check') THEN
+    ALTER TABLE public.analyses ADD CONSTRAINT analyses_plan_check
+      CHECK (plan IN ('credits', 'platino')) NOT VALID;
+  END IF;
+END $$;
+
+-- Lectura del reporte con paywall aplicado en la base.
+CREATE OR REPLACE FUNCTION public.get_analysis_report(p_analysis_id UUID)
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  r public.analyses%ROWTYPE;
+  v_json JSONB;
+BEGIN
+  SELECT * INTO r FROM public.analyses
+   WHERE id = p_analysis_id AND user_id = (SELECT auth.uid());
+  IF NOT FOUND THEN RETURN NULL; END IF;
+
+  v_json := to_jsonb(r) - 'encryption_key_base64' - 'encryption_key_iv';
+
+  IF COALESCE(r.status, '') <> 'completed' THEN
+    v_json := v_json - 'anomalies' - 'raw_data' - 'ai_summary';
+  END IF;
+  RETURN v_json;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.get_analysis_report(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_analysis_report(UUID) TO authenticated;
+
+-- Cobro idempotente de crédito por análisis (durable en la fila).
+CREATE OR REPLACE FUNCTION public.charge_analysis_credit(
+  p_analysis_id UUID, p_company_id UUID DEFAULT NULL
+) RETURNS TEXT LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  v_user UUID;
+BEGIN
+  UPDATE public.analyses SET credit_consumed_at = NOW()
+   WHERE id = p_analysis_id AND credit_consumed_at IS NULL
+  RETURNING user_id INTO v_user;
+
+  IF NOT FOUND THEN RETURN 'already'; END IF;
+
+  IF NOT internal.consume_credit(v_user, p_company_id) THEN
+    UPDATE public.analyses SET credit_consumed_at = NULL WHERE id = p_analysis_id;
+    RETURN 'no_credits';
+  END IF;
+  RETURN 'charged';
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.charge_analysis_credit(UUID, UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.charge_analysis_credit(UUID, UUID) TO service_role;
+
+-- Reembolso: tambien cubre créditos de empresa.
+CREATE OR REPLACE FUNCTION public.refund_analysis_credit(p_analysis_id UUID)
+RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  v_user UUID;
+  v_company UUID;
+  v_rows INT;
+BEGIN
+  SELECT user_id, company_id INTO v_user, v_company
+    FROM public.analyses
+   WHERE id = p_analysis_id AND credit_consumed_at IS NOT NULL
+   FOR UPDATE;
+  IF NOT FOUND THEN RETURN FALSE; END IF;
+
+  IF v_company IS NULL THEN
+    PERFORM public.add_credits(v_user, 1);
+  ELSE
+    UPDATE public.credits SET used = used - 1, updated_at = NOW()
+     WHERE user_id = v_user AND company_id = v_company AND used > 0;
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    IF v_rows = 0 THEN RETURN FALSE; END IF;
+  END IF;
+
+  UPDATE public.analyses SET credit_consumed_at = NULL WHERE id = p_analysis_id;
+  RETURN TRUE;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.refund_analysis_credit(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.refund_analysis_credit(UUID) TO service_role;
+
+-- Hardening de grants.
+REVOKE INSERT, DELETE ON public.profiles FROM authenticated, anon;
+REVOKE EXECUTE ON FUNCTION public.cleanup_old_api_logs() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cleanup_old_api_logs() TO service_role;
+REVOKE EXECUTE ON FUNCTION public.handle_referral_signup() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.ensure_referral_code() FROM PUBLIC, anon, authenticated;
+
+-- Auditoría de pagos con integridad referencial.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payment_events_order_id_fkey') THEN
+    ALTER TABLE public.payment_events ADD CONSTRAINT payment_events_order_id_fkey
+      FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE SET NULL NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payment_events_analysis_id_fkey') THEN
+    ALTER TABLE public.payment_events ADD CONSTRAINT payment_events_analysis_id_fkey
+      FOREIGN KEY (analysis_id) REFERENCES public.analyses(id) ON DELETE SET NULL NOT VALID;
+  END IF;
+END $$;
+
+-- Índices de FK faltantes (en instalación nueva no hay carga previa).
+CREATE INDEX IF NOT EXISTS success_charges_analysis_id_idx ON public.success_charges (analysis_id);
+CREATE INDEX IF NOT EXISTS success_plans_company_id_idx ON public.success_plans (company_id);
+CREATE INDEX IF NOT EXISTS payment_events_order_id_idx ON public.payment_events (order_id);
+
+-- Estados acotados (NOT VALID: no bloquea ni escanea la tabla al crearlos).
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'analyses_status_check') THEN
+    ALTER TABLE public.analyses ADD CONSTRAINT analyses_status_check
+      CHECK (status IN ('processing', 'completed', 'awaiting_payment', 'error')) NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orders_status_check') THEN
+    ALTER TABLE public.orders ADD CONSTRAINT orders_status_check
+      CHECK (status IN ('pending', 'paid', 'failed', 'refunded')) NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'anomalies_status_check') THEN
+    ALTER TABLE public.anomalies ADD CONSTRAINT anomalies_status_check
+      CHECK (status IN ('pending', 'claimed', 'resolved', 'dismissed')) NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'success_charges_status_check') THEN
+    ALTER TABLE public.success_charges ADD CONSTRAINT success_charges_status_check
+      CHECK (status IN ('pending', 'charged', 'failed')) NOT VALID;
+  END IF;
+END $$;
