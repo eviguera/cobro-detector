@@ -22,8 +22,8 @@
 - **Decisión**: `analyses.storage_driver` determina si se usa Supabase Storage o S3.
 - **Por qué**: flexibilidad de despliegue, migración gradual.
 
-## ADR-006: verify_api_key ejecutable por anon
-- **Decisión**: `public.verify_api_key` es SECURITY DEFINER ejecutable por anon (intencional).
+## ADR-006: verify_api_key SECURITY DEFINER (EXECUTE revocado a anon por PR #11)
+- **Decisión**: `public.verify_api_key` es SECURITY DEFINER; EXECUTE revocado a anon por PR #11 (solo service_role).
 - **Por qué**: API keys se verifican desde el frontend sin auth de usuario.
 
 ## ADR-007: Pruebas funcionales obligatorias antes de main

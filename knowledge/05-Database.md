@@ -25,7 +25,7 @@
 - `add_credits`, `consume_credit`
 - `get_analysis_report` (solo status=completed, nunca expone DEK)
 - `mark_analysis_failed` (no mata awaiting_payment)
-- `verify_api_key` (ejecutable por anon, intencional)
+- `verify_api_key` (EXECUTE revocado a anon por PR #11; solo service_role)
 - `record_payment_event`, `is_payment_event_processed`
 
 ## Migraciones (orden)
