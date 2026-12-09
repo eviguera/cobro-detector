@@ -14,7 +14,8 @@ Proyecto: **cobro-detector** — SaaS que detecta cobros indebidos en cartolas b
 - [[08-Gotchas]] — Errores conocidos y trampas
 - [[09-Decisions]] — Decisiones arquitectónicas (ADR)
 - [[10-Testing]] — Gates y comandos de test
-- [[11-DevOps-UX]] — Herramientas DevOps para mejorar UX (PostHog, Sentry, OpenReplay, HyperDX, Lighthouse CI, axe-core)
+- [[11-DevOps-UX]] — Herramientas DevOps para mejorar UX
+- [[12-Reunion-2030]] — Reporte de reunión de revisión (2026-12-09) — Herramientas DevOps para mejorar UX (PostHog, Sentry, OpenReplay, HyperDX, Lighthouse CI, axe-core)
 - [[11-Gantt]] — Carta Gantt y bitácora de avances (90 días + backlog RICE)
 
 ## Para agentes
