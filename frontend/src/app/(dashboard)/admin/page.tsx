@@ -32,59 +32,59 @@ export default async function AdminPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <Link href="/dashboard" className="p-2 rounded-xl hover:bg-secondary transition-colors">
+        <Link href="/dashboard" className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
           <ArrowLeft className="w-5 h-5 text-muted-foreground" />
         </Link>
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">Panel de Administración</h1>
+          <h1 className="text-2xl font-bold text-foreground">Panel de Administración</h1>
           <p className="text-sm text-muted-foreground">Métricas globales del sistema</p>
         </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-card rounded-2xl border p-5">
-          <Users className="w-5 h-5 text-primary mb-2" />
+        <div className="bg-white dark:bg-gray-900/60 rounded-2xl border p-5">
+          <Users className="w-5 h-5 text-blue-500 mb-2" />
           <p className="text-2xl font-bold">{usersCount || 0}</p>
           <p className="text-xs text-muted-foreground">Usuarios</p>
         </div>
-        <div className="bg-card rounded-2xl border p-5">
-          <FileSearch className="w-5 h-5 text-success-600 mb-2" />
+        <div className="bg-white dark:bg-gray-900/60 rounded-2xl border p-5">
+          <FileSearch className="w-5 h-5 text-emerald-500 mb-2" />
           <p className="text-2xl font-bold">{analysesCount || 0}</p>
           <p className="text-xs text-muted-foreground">Análisis totales</p>
         </div>
-        <div className="bg-card rounded-2xl border p-5">
-          <AlertTriangle className="w-5 h-5 text-warning-600 mb-2" />
+        <div className="bg-white dark:bg-gray-900/60 rounded-2xl border p-5">
+          <AlertTriangle className="w-5 h-5 text-amber-500 mb-2" />
           <p className="text-2xl font-bold">{anomaliesCount || 0}</p>
           <p className="text-xs text-muted-foreground">Anomalías detectadas</p>
         </div>
-        <div className="bg-card rounded-2xl border p-5">
-          <DollarSign className="w-5 h-5 text-success-600 mb-2" />
+        <div className="bg-white dark:bg-gray-900/60 rounded-2xl border p-5">
+          <DollarSign className="w-5 h-5 text-green-500 mb-2" />
           <p className="text-2xl font-bold">{formatCLP(revenue)}</p>
           <p className="text-xs text-muted-foreground">Ingresos</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-card rounded-2xl border p-6">
+        <div className="bg-white dark:bg-gray-900/60 rounded-2xl border p-6">
           <div className="flex items-center gap-2 mb-4">
-            <TrendingUp className="w-5 h-5 text-primary" />
+            <TrendingUp className="w-5 h-5 text-blue-500" />
             <h2 className="font-semibold">Actividad Reciente</h2>
           </div>
           <p className="text-3xl font-bold mb-1">{weekCount || 0}</p>
           <p className="text-sm text-muted-foreground">análisis en los últimos 7 días</p>
         </div>
 
-        <div className="bg-card rounded-2xl border p-6">
+        <div className="bg-white dark:bg-gray-900/60 rounded-2xl border p-6">
           <h2 className="font-semibold mb-3">Últimos Análisis</h2>
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {(recentAnalyses || []).map((a) => (
-              <div key={a.id} className="flex items-center justify-between text-sm p-2 rounded-lg hover:bg-secondary/60">
+              <div key={a.id} className="flex items-center justify-between text-sm p-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/50">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-foreground">{a.file_name}</p>
                   <p className="text-xs text-muted-foreground">{a.bank || '—'} · {new Date(a.created_at).toLocaleDateString('es-CL')}</p>
                 </div>
                 <div className="text-right ml-3 flex-shrink-0">
-                  <span className={`inline-block px-2 py-0.5 text-xs rounded-full ${a.status === 'completed' ? 'bg-success-100 text-success-700 dark:bg-success-500/15 dark:text-success-600' : a.status === 'error' ? 'bg-danger-100 text-danger-700 dark:bg-danger-500/15 dark:text-danger-600' : 'bg-secondary text-muted-foreground'}`}>
+                  <span className={`inline-block px-2 py-0.5 text-xs rounded-full ${a.status === 'completed' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : a.status === 'error' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-muted-foreground'}`}>
                     {a.status}
                   </span>
                   {a.anomalies_count ? <p className="text-xs mt-0.5 text-muted-foreground">{a.anomalies_count} anomalías</p> : null}

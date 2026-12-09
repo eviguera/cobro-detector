@@ -249,7 +249,7 @@ export function OnboardingTour({ children }: OnboardingTourProps) {
       {targetRect ? (
         <div
           aria-hidden="true"
-          className="fixed z-40 rounded-xl ring-2 ring-primary/80 pointer-events-none transition-all duration-200"
+          className="fixed z-40 rounded-xl ring-2 ring-blue-500/80 pointer-events-none transition-all duration-200"
           style={{
             top: targetRect.top - 4,
             left: targetRect.left - 4,

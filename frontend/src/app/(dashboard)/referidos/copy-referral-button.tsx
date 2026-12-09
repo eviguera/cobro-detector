@@ -27,8 +27,8 @@ export function CopyReferralButton({ referralUrl }: CopyReferralButtonProps) {
       onClick={handleCopy}
       className={`flex items-center gap-1.5 px-4 py-3 text-white rounded-xl text-sm font-medium transition-colors shadow-sm ${
         copied
-          ? 'bg-success-600 hover:bg-success-700'
-          : 'bg-primary hover:bg-primary/90'
+          ? 'bg-emerald-600 hover:bg-emerald-700'
+          : 'bg-blue-600 hover:bg-blue-700'
       }`}
       aria-live="polite"
     >

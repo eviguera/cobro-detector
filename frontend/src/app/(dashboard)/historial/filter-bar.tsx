@@ -24,7 +24,7 @@ function buildHref(value: Periodo, q?: string): string {
 
 export default function FilterBar({ current, q }: Props) {
   return (
-    <div className="flex items-center gap-1 bg-secondary/50 rounded-xl p-1">
+    <div className="flex items-center gap-1 bg-gray-50 dark:bg-gray-800/40 rounded-xl p-1">
       {options.map((opt) => (
         <Link
           key={opt.value}
@@ -32,8 +32,8 @@ export default function FilterBar({ current, q }: Props) {
           aria-current={current === opt.value ? 'page' : undefined}
           className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
             current === opt.value
-              ? 'bg-card text-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-muted-foreground dark:hover:text-foreground'
+              ? 'bg-white dark:bg-gray-700 text-foreground shadow-sm'
+              : 'text-muted-foreground hover:text-muted-foreground dark:hover:text-gray-300'
           }`}
         >
           {opt.label}

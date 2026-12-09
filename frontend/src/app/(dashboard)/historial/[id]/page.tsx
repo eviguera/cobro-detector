@@ -33,7 +33,7 @@ import PaywallButton from './paywall-button'
 import AutoRefresh from './auto-refresh'
 
 interface Props {
-  params: Promise<{ id: string }>
+  params: { id: string }
 }
 
 export const metadata: Metadata = { title: 'Detalle del análisis' }
@@ -42,13 +42,12 @@ export default async function AnalysisDetailPage({ params }: Props) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  const { id } = await params
 
   // La base aplica el paywall: get_analysis_report no devuelve
   // anomalies/raw_data/ai_summary mientras el reporte esté bloqueado, y nunca
   // devuelve las llaves de cifrado.
   const { data: analysisData } = await supabase.rpc('get_analysis_report', {
-    p_analysis_id: id,
+    p_analysis_id: params.id,
   })
 
   const analysis = analysisData as unknown as Analysis | null
@@ -57,7 +56,7 @@ export default async function AnalysisDetailPage({ params }: Props) {
   const { data: claimData } = await supabase
     .from('claim_tracking')
     .select('status, sent_at, response_at, notes')
-    .eq('analysis_id', id)
+    .eq('analysis_id', params.id)
     .eq('user_id', user.id)
     .maybeSingle()
   const claim = claimData as ClaimRow | null
@@ -168,7 +167,7 @@ export default async function AnalysisDetailPage({ params }: Props) {
           </p>
           <div className="mt-5">
             <PaywallButton
-              analysisId={id}
+              analysisId={params.id}
               recoverableAmount={analysis.recoverable_amount ?? 0}
               fileName={analysis.file_name}
             />

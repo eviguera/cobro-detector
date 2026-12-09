@@ -63,8 +63,8 @@ export function BuyButton({ plan, variant = 'default' }: BuyButtonProps) {
     variant === 'platino'
       ? 'bg-success-600 text-white hover:bg-success-700 shadow-sm'
       : variant === 'highlighted'
-        ? 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm'
-        : 'border border-primary/30 bg-accent text-primary hover:bg-primary/10 dark:border-primary/30 dark:bg-primary/15 dark:text-primary dark:hover:bg-primary/20'
+        ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-sm'
+        : 'border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:border-blue-800/40 dark:bg-blue-950/30 dark:text-blue-300 dark:hover:bg-blue-900/40'
 
   return (
     <button

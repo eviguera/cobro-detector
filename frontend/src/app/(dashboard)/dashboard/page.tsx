@@ -183,7 +183,7 @@ export default async function DashboardPage() {
               </div>
             </div>
 
-            <p className="mt-5 border-t border-white/10 pt-3 text-[10px] leading-relaxed text-white/55">
+            <p className="mt-5 border-t border-background/10 pt-3 text-[10px] leading-relaxed text-background/55">
               Estimación basada en la evidencia de tus análisis. El banco valida cada caso con su propio registro.
             </p>
 

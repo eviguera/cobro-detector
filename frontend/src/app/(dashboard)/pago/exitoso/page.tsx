@@ -6,15 +6,14 @@ import { formatCLP } from '@/lib/utils'
 import type { Order } from '@/types/database.types'
 
 interface Props {
-  searchParams: Promise<{ order?: string; pending?: string }>
+  searchParams: { order?: string; pending?: string }
 }
 
 export const metadata: Metadata = { title: 'Pago exitoso' }
 
 export default async function PagoExitosoPage({ searchParams }: Props) {
-  const { pending, order } = await searchParams
-  const isPending = pending === 'true'
-  const orderId = order
+  const isPending = searchParams.pending === 'true'
+  const orderId = searchParams.order
 
   let credits = 0
   let planName = ''
@@ -28,9 +27,9 @@ export default async function PagoExitosoPage({ searchParams }: Props) {
       return (
         <div className="min-h-screen bg-muted/50 flex items-center justify-center p-6">
           <div className="bg-card rounded-2xl border border-border p-10 max-w-md w-full text-center shadow-sm">
-            <h1 className="text-2xl font-display font-semibold tracking-tight text-foreground mb-3">Inicia sesión</h1>
+            <h1 className="text-2xl font-bold text-foreground mb-3">Inicia sesión</h1>
             <p className="text-muted-foreground mb-6">Debes iniciar sesión para ver esta página.</p>
-            <Link href="/login" className="text-primary hover:underline">Ir al login</Link>
+            <Link href="/login" className="text-blue-600 hover:underline">Ir al login</Link>
           </div>
         </div>
       )
@@ -57,20 +56,20 @@ export default async function PagoExitosoPage({ searchParams }: Props) {
           <div className="bg-card rounded-2xl border border-border p-10 max-w-md w-full text-center shadow-sm">
         {isPending ? (
           <>
-            <div className="w-16 h-16 bg-warning-100 rounded-full flex items-center justify-center mx-auto mb-6">
-              <Clock className="w-8 h-8 text-warning-600" />
+            <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-6">
+              <Clock className="w-8 h-8 text-amber-600" />
             </div>
-            <h1 className="text-2xl font-display font-semibold tracking-tight text-foreground mb-3">Pago en proceso</h1>
+            <h1 className="text-2xl font-bold text-foreground mb-3">Pago en proceso</h1>
             <p className="text-muted-foreground mb-6">
               Tu pago está siendo procesado. Recibirás un email de confirmación cuando se acrediten los créditos (usualmente en minutos).
             </p>
           </>
         ) : (
           <>
-            <div className="w-16 h-16 bg-success-100 rounded-full flex items-center justify-center mx-auto mb-6">
-              <CheckCircle2 className="w-8 h-8 text-success-600" />
+            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+              <CheckCircle2 className="w-8 h-8 text-green-600" />
             </div>
-            <h1 className="text-2xl font-display font-semibold tracking-tight text-foreground mb-3">¡Pago exitoso!</h1>
+            <h1 className="text-2xl font-bold text-foreground mb-3">¡Pago exitoso!</h1>
             <p className="text-muted-foreground mb-6">
               Tu compra fue procesada correctamente. Los créditos ya están disponibles en tu cuenta.
             </p>
@@ -78,8 +77,8 @@ export default async function PagoExitosoPage({ searchParams }: Props) {
         )}
 
         {credits > 0 && (
-          <div className="bg-accent border border-primary/20 rounded-xl p-5 mb-6 text-left">
-            <p className="text-xs text-primary font-medium mb-3 uppercase tracking-wide">Resumen de compra</p>
+          <div className="bg-blue-50 border border-blue-100 rounded-xl p-5 mb-6 text-left">
+            <p className="text-xs text-blue-500 font-medium mb-3 uppercase tracking-wide">Resumen de compra</p>
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Plan</span>
@@ -87,10 +86,10 @@ export default async function PagoExitosoPage({ searchParams }: Props) {
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Créditos</span>
-                <span className="font-medium text-primary">+{credits} análisis</span>
+                <span className="font-medium text-blue-700">+{credits} análisis</span>
               </div>
               {amount > 0 && (
-                <div className="flex justify-between text-sm border-t border-primary/20 pt-2 mt-2">
+                <div className="flex justify-between text-sm border-t border-blue-100 pt-2 mt-2">
                   <span className="text-muted-foreground">Total pagado</span>
                   <span className="font-semibold">{formatCLP(amount)}</span>
                 </div>
@@ -102,7 +101,7 @@ export default async function PagoExitosoPage({ searchParams }: Props) {
         <div className="flex flex-col gap-3">
           <Link
             href="/analisis"
-            className="flex items-center justify-center gap-2 py-3 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary/90 transition-colors"
+            className="flex items-center justify-center gap-2 py-3 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-colors"
           >
             Analizar estado de cuenta
             <ArrowRight className="w-4 h-4" />

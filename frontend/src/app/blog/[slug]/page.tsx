@@ -40,11 +40,11 @@ export default async function BlogPostPage({ params }: PageProps) {
   if (!post) notFound()
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-[#f5f5f7] dark:bg-[#0a0a0f]">
       <article className="max-w-3xl mx-auto px-4 py-12 lg:py-20">
         <Link
           href="/blog"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-8 transition-colors"
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground dark:hover:text-gray-300 mb-8 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           Volver al blog
@@ -57,7 +57,7 @@ export default async function BlogPostPage({ params }: PageProps) {
           <p className="text-lg text-muted-foreground mb-6">
             {post.description}
           </p>
-          <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground border-b border-border pb-6">
+          <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground border-b border-gray-200 dark:border-gray-800 pb-6">
             <span className="flex items-center gap-1.5">
               <Calendar className="w-4 h-4" />
               {new Date(post.date).toLocaleDateString('es-CL', {
@@ -98,7 +98,7 @@ export default async function BlogPostPage({ params }: PageProps) {
             }
             if (trimmed.startsWith('### ')) {
               return (
-                <h3 key={i} className="text-xl font-display font-semibold text-foreground mt-4 mb-2">
+                <h3 key={i} className="text-xl font-display font-semibold text-gray-800 dark:text-gray-200 mt-4 mb-2">
                   {trimmed.replace('### ', '')}
                 </h3>
               )
@@ -115,7 +115,7 @@ export default async function BlogPostPage({ params }: PageProps) {
             }
             if (trimmed.startsWith('> ')) {
               return (
-                <blockquote key={i} className="border-l-4 border-primary pl-4 py-2 my-4 bg-accent rounded-r-lg text-foreground italic">
+                <blockquote key={i} className="border-l-4 border-blue-500 pl-4 py-2 my-4 bg-blue-50 dark:bg-blue-950/20 rounded-r-lg text-foreground italic">
                   {trimmed.replace('> ', '')}
                 </blockquote>
               )
@@ -139,8 +139,8 @@ export default async function BlogPostPage({ params }: PageProps) {
           })}
         </div>
 
-        <footer className="mt-12 pt-8 border-t border-border">
-          <div className="bg-accent rounded-2xl p-6 text-center">
+        <footer className="mt-12 pt-8 border-t border-gray-200 dark:border-gray-800">
+          <div className="bg-blue-50 dark:bg-blue-950/20 rounded-2xl p-6 text-center">
             <p className="text-lg font-semibold text-foreground mb-2">
               ¿Quieres detectar cobros injustificados en tu estado de cuenta?
             </p>
@@ -149,7 +149,7 @@ export default async function BlogPostPage({ params }: PageProps) {
             </p>
             <Link
               href="/analisis"
-              className="inline-flex items-center gap-2 px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium hover:bg-primary/90 transition-colors shadow-sm"
+              className="inline-flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-colors shadow-sm"
             >
               Analizar mi estado de cuenta →
             </Link>

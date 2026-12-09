@@ -3,7 +3,6 @@ import { Archivo, Instrument_Serif, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import { Toaster } from 'sonner'
 import { ThemeProvider } from 'next-themes'
-import { QueryProvider } from '@/providers/query-provider'
 
 // Fuentes self-hosted: elimina el @import bloqueante a Google Fonts del CSS
 // y mejora LCP/CLS. Los nombres de variable los consume tailwind.config.ts.
@@ -97,9 +96,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Saltar al contenido
         </a>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <QueryProvider>
-            {children}
-          </QueryProvider>
+          {children}
           <Toaster
             richColors
             position="top-right"
