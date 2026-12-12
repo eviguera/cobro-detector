@@ -122,7 +122,7 @@ export default function LandingPage() {
               <a
                 key={href}
                 href={href}
-                className="rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="inline-flex min-h-6 items-center rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 {label}
               </a>
@@ -301,7 +301,7 @@ export default function LandingPage() {
             </p>
             <ul className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
               {['Santander', 'BCI', 'Banco de Chile', 'BancoEstado', 'Itaú', 'Scotiabank', 'Security'].map((bank) => (
-                <li key={bank} className="font-display text-sm font-medium text-muted-foreground/80">
+                <li key={bank} className="font-display text-sm font-medium text-muted-foreground">
                   {bank}
                 </li>
               ))}
@@ -322,7 +322,7 @@ export default function LandingPage() {
           <ol className="mt-10 grid gap-5 md:grid-cols-3">
             {STEPS.map((step, index) => (
               <li key={step.title} className="relative rounded-lg border border-border bg-card p-6">
-                <span className="absolute right-5 top-5 font-mono text-xs font-semibold text-muted-foreground/50">
+                <span className="absolute right-5 top-5 font-mono text-xs font-semibold text-muted-foreground">
                   0{index + 1}
                 </span>
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
@@ -572,11 +572,11 @@ export default function LandingPage() {
               <span className="font-display text-sm font-semibold">CobroDetector</span>
             </Link>
             <nav aria-label="Enlaces del pie" className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
-              <a href="#como-funciona" className="hover:text-foreground">Cómo funciona</a>
-              <a href="#precios" className="hover:text-foreground">Precios</a>
-              <a href="#faq" className="hover:text-foreground">Preguntas</a>
-              <Link href="/seguridad" className="hover:text-foreground">Seguridad</Link>
-              <Link href="/login" className="hover:text-foreground">Iniciar sesión</Link>
+              <a href="#como-funciona" className="inline-flex min-h-6 items-center hover:text-foreground">Cómo funciona</a>
+              <a href="#precios" className="inline-flex min-h-6 items-center hover:text-foreground">Precios</a>
+              <a href="#faq" className="inline-flex min-h-6 items-center hover:text-foreground">Preguntas</a>
+              <Link href="/seguridad" className="inline-flex min-h-6 items-center hover:text-foreground">Seguridad</Link>
+              <Link href="/login" className="inline-flex min-h-6 items-center hover:text-foreground">Iniciar sesión</Link>
             </nav>
           </div>
           <div className="flex flex-col items-start justify-between gap-2 border-t border-border pt-5 text-2xs text-muted-foreground sm:flex-row sm:items-center">
