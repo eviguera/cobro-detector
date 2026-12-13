@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { createPaymentPreference } from '@/infrastructure/http/payment-api'
 import { trackEvent } from '@/lib/product-events'
+import { isTrustedPaymentUrl } from '@/lib/payment-url'
 import { formatPrice, isPercentagePlan } from '@/lib/plans'
 import { cn } from '@/lib/cn'
 
@@ -46,8 +47,8 @@ export function BuyButton({ plan, variant = 'default' }: BuyButtonProps) {
       })
 
       const payUrl = pref.init_point ?? ''
-      if (!payUrl) {
-        toast.error('No se pudo obtener el link de pago')
+      if (!isTrustedPaymentUrl(payUrl)) {
+        toast.error('No se pudo obtener un link de pago válido')
         return
       }
 
