@@ -9,6 +9,7 @@ interface DbMockData {
   orders: Array<Record<string, unknown>>
   anomalies: Array<Record<string, unknown>>
   profiles: Array<Record<string, unknown>>
+  failingTable?: string
 }
 
 const mockState = vi.hoisted(() => {
@@ -45,6 +46,9 @@ const mockState = vi.hoisted(() => {
 vi.mock('../infrastructure/adapters/supabase-client.js', () => {
   function resultForTable(table: string) {
     const data = mockState.state.current!
+    if (table === data.failingTable) {
+      return { data: null, count: null, error: { message: 'permission denied for table ' + table } }
+    }
     switch (table) {
       case 'profiles':
         return { count: data.profilesCount, data: data.profiles, error: null }
@@ -146,6 +150,35 @@ describe('admin routes', () => {
         databaseSize: '150 users',
       })
       expect(body).toHaveProperty('lastQueueCheck')
+    })
+  })
+
+  describe('GET /v1/metrics con error de BD', () => {
+    it('responde 500 en vez de ceros silenciosos', async () => {
+      mockState.state.current!.failingTable = 'analyses'
+
+      const res = await app.inject({ method: 'GET', url: '/v1/metrics' })
+
+      expect(res.statusCode).toBe(500)
+      const body = JSON.parse(res.body)
+      expect(body).toEqual({ error: 'Internal Server Error: metrics unavailable' })
+      expect(res.body).not.toContain('permission denied')
+    })
+  })
+
+  describe('GET /v1/health con error de BD', () => {
+    it('responde 200 con status degraded, nunca healthy', async () => {
+      mockState.state.current!.failingTable = 'profiles'
+
+      const res = await app.inject({ method: 'GET', url: '/v1/health' })
+
+      expect(res.statusCode).toBe(200)
+      expect(JSON.parse(res.body)).toMatchObject({
+        status: 'degraded',
+        groqStatus: 'down',
+        databaseSize: 'unknown',
+        lastQueueCheck: null,
+      })
     })
   })
 

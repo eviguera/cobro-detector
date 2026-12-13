@@ -1,6 +1,17 @@
 import type { DashboardMetrics, SystemHealth, MetricsRepository } from '../../domain/ports/metrics.repository.port.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+function assertNoQueryError(source: string, error: { message: string } | null): void {
+  if (error) throw new Error(`metrics query failed (${source}): ${error.message}`)
+}
+
+const DEGRADED_HEALTH: SystemHealth = {
+  status: 'degraded',
+  lastQueueCheck: null,
+  groqStatus: 'down',
+  databaseSize: 'unknown',
+}
+
 export class SupabaseMetricsRepository implements MetricsRepository {
   constructor(private readonly supabase: SupabaseClient) {}
 
@@ -11,6 +22,11 @@ export class SupabaseMetricsRepository implements MetricsRepository {
       this.supabase.from('analyses').select('id, status, user_id, recoverable_amount'),
       this.supabase.from('orders').select('amount_clp, status').eq('status', 'paid'),
     ])
+
+    assertNoQueryError('profiles', usersResult.error)
+    assertNoQueryError('anomalies', anomaliesResult.error)
+    assertNoQueryError('analyses', analysesResult.error)
+    assertNoQueryError('orders', ordersResult.error)
 
     const totalUsers = usersResult.count ?? 0
     const analyses = analysesResult.data ?? []
@@ -36,6 +52,8 @@ export class SupabaseMetricsRepository implements MetricsRepository {
     try {
       const dbResult = await this.supabase.from('profiles').select('id', { count: 'exact', head: true })
 
+      if (dbResult.error) return { ...DEGRADED_HEALTH }
+
       return {
         status: 'healthy',
         lastQueueCheck: new Date().toISOString(),
@@ -43,12 +61,7 @@ export class SupabaseMetricsRepository implements MetricsRepository {
         databaseSize: `${dbResult.count ?? 0} users`,
       }
     } catch {
-      return {
-        status: 'degraded',
-        lastQueueCheck: null,
-        groqStatus: 'down',
-        databaseSize: 'unknown',
-      }
+      return { ...DEGRADED_HEALTH }
     }
   }
 }

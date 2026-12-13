@@ -29,9 +29,14 @@ async function requireAdmin(request: FastifyRequest, reply: FastifyReply): Promi
 }
 
 export async function adminRoutes(app: FastifyInstance) {
-  app.get('/v1/metrics', { preHandler: [requireAdmin] }, async (_request, reply) => {
-    const metrics = await getMetrics.execute()
-    return reply.send(metrics)
+  app.get('/v1/metrics', { preHandler: [requireAdmin] }, async (request, reply) => {
+    try {
+      const metrics = await getMetrics.execute()
+      return reply.send(metrics)
+    } catch (err) {
+      request.log.error(err, 'metrics unavailable')
+      return reply.status(500).send({ error: 'Internal Server Error: metrics unavailable' })
+    }
   })
 
   app.get('/v1/health', async (_request, reply) => {
