@@ -22,6 +22,7 @@ opencode.json
 supabase/.temp/
 
 # Ruflo local secrets and runtime data
+.claude-flow/
 .env.local
 .env.*.local
 .claude-flow/data/
