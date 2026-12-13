@@ -4,6 +4,7 @@ import { CheckCircle2, ArrowRight, Clock } from 'lucide-react'
 import Link from 'next/link'
 import { formatCLP } from '@/lib/utils'
 import type { Order } from '@/types/database.types'
+import { PaymentSuccessTracker } from '@/components/analytics/payment-success-tracker'
 
 interface Props {
   searchParams: { order?: string; pending?: string }
@@ -53,6 +54,13 @@ export default async function PagoExitosoPage({ searchParams }: Props) {
 
   return (
     <div className="min-h-screen bg-muted/50 flex items-center justify-center p-6">
+      <PaymentSuccessTracker
+        orderId={orderId ?? null}
+        pending={isPending}
+        plan={planName || undefined}
+        credits={credits || undefined}
+        amount={amount || undefined}
+      />
           <div className="bg-card rounded-2xl border border-border p-10 max-w-md w-full text-center shadow-sm">
         {isPending ? (
           <>

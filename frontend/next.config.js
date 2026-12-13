@@ -59,6 +59,10 @@ const connectSrc = [
   'https://*.supabase.co',
   'https://*.vercel.app',
   ...s3Sources,
+  // Analytics y error tracking opcionales (inactivos sin sus claves).
+  'https://*.posthog.com',
+  'https://*.sentry.io',
+  'https://*.ingest.sentry.io',
   ...devOrigins,
 ]
   .filter(Boolean)
@@ -107,6 +111,8 @@ const nextConfig = {
     serverActions: {
       bodySizeLimit: '10mb',
     },
+    // Next 14 requiere el flag para ejecutar src/instrumentation.ts (Sentry).
+    instrumentationHook: true,
   },
   // Headers de seguridad
   async headers() {
@@ -114,8 +120,8 @@ const nextConfig = {
     // En producción eliminamos 'unsafe-eval' y limitamos 'unsafe-inline' con nonce cuando sea posible.
     // Next.js requiere 'unsafe-inline' para hidratación de RSC; se mitiga con report-uri y HSTS.
     const scriptSrc = isProd
-      ? ["script-src 'self' 'unsafe-inline' https://fonts.googleapis.com"]
-      : ["script-src 'self' 'unsafe-inline' 'unsafe-eval' https://fonts.googleapis.com"]
+      ? ["script-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.posthog.com"]
+      : ["script-src 'self' 'unsafe-inline' 'unsafe-eval' https://fonts.googleapis.com https://*.posthog.com"]
 
     return [
       {
@@ -174,4 +180,32 @@ const sentryWebpackPluginOptions = {
 
 const baseConfig = withMDX(nextConfig)
 
-module.exports = baseConfig
+// Sentry: se envuelve el config solo si hay DSN. Sin DSN (CI, local, previews
+// sin monitoring) no se carga el plugin ni se intenta subir source maps.
+const sentryDsn = process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN
+
+let exportedConfig = baseConfig
+
+if (sentryDsn) {
+  try {
+    const { withSentryConfig } = require('@sentry/nextjs')
+    exportedConfig = withSentryConfig(baseConfig, {
+      ...sentryWebpackPluginOptions,
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      silent: true,
+      // Subir más archivos al CDN de Sentry solo cuando hay auth token.
+      widenClientFileUpload: Boolean(process.env.SENTRY_AUTH_TOKEN),
+      disableLogger: true,
+      automaticVercelMonitors: false,
+    })
+  } catch (error) {
+    // La app debe seguir compilando aunque la dependencia no esté instalada.
+    console.warn(
+      '[next.config] @sentry/nextjs no disponible; Sentry queda deshabilitado.',
+      error instanceof Error ? error.message : error
+    )
+    exportedConfig = baseConfig
+  }
+}
+
+module.exports = exportedConfig

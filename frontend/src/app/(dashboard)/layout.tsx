@@ -7,6 +7,8 @@ import { SidebarNav } from '@/components/sidebar-nav'
 import { MobileSidebar } from '@/components/mobile-sidebar'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { OnboardingTour } from '@/components/onboarding-tour'
+import { FeatureFlag } from '@/components/feature-flag'
+import { FEATURE_FLAGS } from '@/lib/feature-flags'
 import { CommandMenu, CommandMenuTrigger } from '@/components/command-menu'
 import { LogoutButton } from './logout-button'
 
@@ -109,7 +111,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
       <main id="main-content" className="min-h-screen flex-1 lg:ml-64">
         <div className="mx-auto max-w-6xl p-4 pt-16 sm:p-6 lg:p-8 xl:p-10 lg:pt-8">
-          <OnboardingTour>{children}</OnboardingTour>
+          <FeatureFlag
+            flag={FEATURE_FLAGS.ONBOARDING_TOUR}
+            defaultValue
+            fallback={<>{children}</>}
+          >
+            <OnboardingTour>{children}</OnboardingTour>
+          </FeatureFlag>
         </div>
       </main>
 

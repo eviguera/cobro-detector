@@ -56,3 +56,6 @@ supabase/.gitignore
 /.claim.mjs
 /.events.mjs
 .env*
+
+# Lighthouse CI (reportes locales)
+.lighthouseci/

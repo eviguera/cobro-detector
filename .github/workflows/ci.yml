@@ -70,6 +70,11 @@ jobs:
   # -----------------------------------------------------------
   test-frontend:
     runs-on: ubuntu-latest
+    # Estas variables deben existir al construir Y al arrancar el server que
+    # usa Lighthouse CI (NEXT_PUBLIC_* se inlinea en build).
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy-anon-key
     steps:
       - uses: actions/checkout@v4
 
@@ -95,9 +100,23 @@ jobs:
       - name: Build frontend
         run: npm run build
         working-directory: frontend
+
+      # Lighthouse CI contra el build de producción. Los budgets viven en
+      # frontend/lighthouserc.js (LCP/CLS/TBT + scores por categoría).
+      # `next start` se levanta con las env dummy del job.
+      - name: Lighthouse CI (Core Web Vitals budgets)
+        run: npx lhci autorun
+        working-directory: frontend
         env:
-          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy-anon-key
+          LHCI_BUILD_CONTEXT__CURRENT_BRANCH: ${{ github.head_ref || github.ref_name }}
+
+      - name: Upload Lighthouse report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: frontend/.lighthouseci/
+          retention-days: 7
 
   # -----------------------------------------------------------
   # 3. Lint (incremental): instala deps por servicio y ejecuta linters
