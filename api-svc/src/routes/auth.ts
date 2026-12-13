@@ -44,15 +44,32 @@ export async function authRoutes(app: FastifyInstance) {
     const ok = await requireSelfOr403(request, reply, userId)
     if (!ok) return reply
 
-    const keys = await getRepo().findByUserId(userId)
-    return reply.send(keys.map(k => ({
-      id: k.id,
-      name: k.name,
-      key_prefix: k.key_prefix,
-      permissions: k.permissions,
-      is_active: k.is_active,
-      expires_at: k.expires_at,
-      created_at: k.created_at,
-    })))
+    const querySchema = z.object({
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+      offset: z.coerce.number().int().min(0).default(0),
+    })
+    const parsedQuery = querySchema.safeParse(request.query ?? {})
+    if (!parsedQuery.success) {
+      return reply.status(400).send({ error: parsedQuery.error.issues[0].message })
+    }
+    const { limit, offset } = parsedQuery.data
+
+    try {
+      const keys = await getRepo().findByUserId(userId)
+      const page = keys.slice(offset, offset + limit).map(k => ({
+        id: k.id,
+        name: k.name,
+        key_prefix: k.key_prefix,
+        permissions: k.permissions,
+        is_active: k.is_active,
+        expires_at: k.expires_at,
+        created_at: k.created_at,
+      }))
+      reply.header('X-Total-Count', String(keys.length))
+      return reply.send(page)
+    } catch (err) {
+      request.log.error(err, 'failed to list api keys')
+      return reply.status(500).send({ error: 'Internal Server Error' })
+    }
   })
 }
