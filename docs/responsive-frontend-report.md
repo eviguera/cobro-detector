@@ -36,8 +36,13 @@ E2E mobile: 10 tests públicos pasan; 2 tests autenticados fallan por login/cred
 
 Verificación final: typecheck:ci OK, Jest 14 suites / 84 tests pasan.
 
+## Iteración 3
+- Bottom nav mobile implementado (BottomNav) con 5 accesos y apertura del drawer.
+- Charts: Recharts ya usa ResponsiveContainer; márgenes/anchos ajustados para pantallas pequeñas.
+- E2E autenticados: fallo por seed data (usuario test-e2e no existe en Supabase local; 0 rows). Documentado como bloqueo de entorno, no de código.
+
 ## Pendiente / recomendaciones
-- Bottom nav para accesos rápidos en mobile.
-- Charts en <360px.
-- Resolver credenciales E2E para validar vistas autenticadas en mobile.
+- Crear seed user E2E en Supabase local/CI para validar vistas autenticadas.
+- Bottom nav ocultar en páginas públicas (ya solo en dashboard layout).
+- Charts <360px: validar manualmente.
 "
