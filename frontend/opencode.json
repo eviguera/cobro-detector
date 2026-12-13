@@ -9,6 +9,17 @@
         "run-test-mcp-server"
       ],
       "enabled": true
+    },
+    "ruflo": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "ruflo@latest",
+        "mcp",
+        "start"
+      ],
+      "enabled": true
     }
   },
   "tools": {

@@ -20,3 +20,17 @@ opencode.json
 
 # Supabase CLI local state
 supabase/.temp/
+
+# Ruflo local secrets and runtime data
+.env.local
+.env.*.local
+.claude-flow/data/
+.claude-flow/logs/
+.claude-flow/sessions/
+
+# Ruflo runtime/generated (no commitear)
+.swarm/
+BusinessOS/
+.claude-flow/data/
+.claude-flow/logs/
+.claude-flow/sessions/
