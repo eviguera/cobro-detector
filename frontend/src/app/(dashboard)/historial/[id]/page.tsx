@@ -149,7 +149,7 @@ export default async function AnalysisDetailPage({ params }: Props) {
             {analysis.file_name} · {analysis.bank ?? 'Banco no detectado'} · {formatDate(analysis.created_at)}
           </p>
 
-          <div className="mt-6 grid grid-cols-3 gap-3">
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {[
               { label: 'Hallazgos', value: String(analysis.anomalies_count) },
               { label: 'Recuperable', value: formatCLP(analysis.recoverable_amount) },
@@ -250,7 +250,7 @@ export default async function AnalysisDetailPage({ params }: Props) {
             </span>
           </div>
 
-          <div className="mt-6 grid grid-cols-3 gap-4 border-t border-border pt-4">
+          <div className="mt-6 grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-3">
             <div>
               <p className="eyebrow">Transacciones</p>
               <p className="num mt-1 text-lg font-semibold">{analysis.total_transactions}</p>

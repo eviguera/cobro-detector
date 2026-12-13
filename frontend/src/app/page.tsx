@@ -191,7 +191,7 @@ export default function LandingPage() {
                 Cifrado AES-256-GCM en tu navegador · El archivo se elimina al terminar el análisis
               </p>
 
-              <dl className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-border pt-6">
+              <dl className="mt-10 grid max-w-lg grid-cols-1 gap-4 border-t border-border pt-6 sm:grid-cols-3">
                 {[
                   { value: '3 min', label: 'Tiempo de análisis' },
                   { value: '9+', label: 'Bancos compatibles' },
@@ -232,7 +232,7 @@ export default function LandingPage() {
                   <p className="eyebrow">Monto recuperable estimado</p>
                   <p className="mt-1 font-display text-5xl tracking-tight tabular-nums">$487.300</p>
 
-                  <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                  <div className="mt-4 grid grid-cols-1 gap-2 text-center sm:grid-cols-3">
                     {[
                       { label: 'Hallazgos', value: '7', tone: 'text-danger-600 dark:text-danger-500' },
                       { label: 'Mayor cobro', value: '$189K', tone: 'text-foreground' },

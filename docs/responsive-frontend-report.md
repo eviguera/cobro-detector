@@ -21,8 +21,23 @@ Fecha: 2026-12-13
 - `npm run typecheck:ci`: OK (0 errores).
 - `npm test`: 14 suites pasadas, 84 tests (4 skipped).
 
+## Iteración 2 (continuación)
+Vistas auditadas: login, analisis, historial detalle, landing, seguridad, blog, pago, precios, referidos, admin, dashboard analytics.
+
+Fixes aplicados:
+- login: inputs min-h 44px, botón mostrar contraseña 40px->44px.
+- analisis: grid métricas responsive.
+- historial detalle: grids 3 cols -> 1 sm:3.
+- landing: grids 3 cols -> responsive.
+- admin: stat cards responsive.
+- Playwright: proyecto mobile-chrome (375x667) agregado.
+
+E2E mobile: 10 tests públicos pasan; 2 tests autenticados fallan por login/credenciales (pre-existente, no por cambios responsive).
+
+Verificación final: typecheck:ci OK, Jest 14 suites / 84 tests pasan.
+
 ## Pendiente / recomendaciones
-- Revisar páginas con grids fijos restantes (precios, referidos) y charts en pantallas <360px.
-- Añadir E2E Playwright con viewport mobile (375px) para validar navegación y tablas.
-- Evaluar bottom nav para accesos rápidos en mobile.
+- Bottom nav para accesos rápidos en mobile.
+- Charts en <360px.
+- Resolver credenciales E2E para validar vistas autenticadas en mobile.
 "
