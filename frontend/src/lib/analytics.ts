@@ -67,6 +67,8 @@ export async function getBankStats(userId: string): Promise<BankStat[]> {
     .select('bank, anomalies_count, recoverable_amount, status')
     .eq('user_id', userId)
     .not('bank', 'is', null)
+    .order('created_at', { ascending: false })
+    .limit(500)
 
   if (!data) return []
 
@@ -96,6 +98,8 @@ export async function getAnomalyTypeStats(userId: string): Promise<AnomalyTypeSt
     .from('analyses')
     .select('id, status')
     .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(500)
 
   const validIds = filterValidAnalyses(analyses).map((analysis) => analysis.id)
   if (validIds.length === 0) return []
@@ -105,6 +109,7 @@ export async function getAnomalyTypeStats(userId: string): Promise<AnomalyTypeSt
     .select('type, recoverable_amount')
     .eq('user_id', userId)
     .in('analysis_id', validIds)
+    .limit(2000)
 
   if (!data) return []
 

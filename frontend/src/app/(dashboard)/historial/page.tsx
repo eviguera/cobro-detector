@@ -49,20 +49,30 @@ function getPeriodoDates(periodo?: string): { desde?: string; hasta?: string } |
   return { desde: desde.toISOString(), hasta }
 }
 
-async function getAnalysesData(userId: string, desde?: string, hasta?: string, q?: string) {
+async function getAnalysesData(
+  userId: string,
+  desde?: string,
+  hasta?: string,
+  q?: string,
+  page: number = 1,
+  pageSize: number = PAGE_SIZE,
+) {
   const supabase = await createClient()
+  const from = (page - 1) * pageSize
+  const to = from + pageSize - 1
   let query = supabase
     .from('analyses')
-    .select('id, user_id, file_name, bank, status, total_transactions, anomalies_count, recoverable_amount, created_at, period_start, period_end')
+    .select('id, user_id, file_name, bank, status, total_transactions, anomalies_count, recoverable_amount, created_at, period_start, period_end', { count: 'exact' })
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
+    .range(from, to)
 
   if (desde) query = query.gte('created_at', desde)
   if (hasta) query = query.lte('created_at', hasta)
   if (q) query = query.ilike('file_name', `%${q}%`)
 
-  const { data, error } = await query
-  return { analyses: data as unknown as Analysis[] | null, error }
+  const { data, error, count } = await query
+  return { analyses: data as unknown as Analysis[] | null, count: count ?? 0, error }
 }
 
 type StatusTone = 'success' | 'warning' | 'info' | 'danger' | 'muted'
@@ -117,8 +127,16 @@ export default async function HistorialPage({ searchParams }: Props) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const { analyses: allAnalyses, error } = await getAnalysesData(user.id, dateRange?.desde, dateRange?.hasta, q || undefined)
-  const analyses = allAnalyses ?? []
+  const requestedPageSafe = Math.max(1, Number.isFinite(requestedPage) ? requestedPage : 1)
+  const { analyses: pageAnalysesData, count: totalCount, error } = await getAnalysesData(
+    user.id,
+    dateRange?.desde,
+    dateRange?.hasta,
+    q || undefined,
+    requestedPageSafe,
+    PAGE_SIZE,
+  )
+  const analyses = pageAnalysesData ?? []
 
   // Un análisis fallido no representa dinero recuperable ni anomalías reales.
   const validAnalyses = filterValidAnalyses(analyses)
@@ -127,9 +145,9 @@ export default async function HistorialPage({ searchParams }: Props) {
   const completedCount = analyses.filter((a) => a.status === 'completed').length
   const pendingPayment = analyses.filter((a) => a.status === 'awaiting_payment').length
 
-  const totalPages = Math.max(1, Math.ceil(analyses.length / PAGE_SIZE))
-  const currentPage = Math.min(Math.max(1, Number.isFinite(requestedPage) ? requestedPage : 1), totalPages)
-  const pageAnalyses = analyses.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+  const currentPage = Math.min(requestedPageSafe, totalPages)
+  const pageAnalyses = analyses
 
   const buildHref = (overrides: Record<string, string | undefined>) => {
     const params = new URLSearchParams()
