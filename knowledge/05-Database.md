@@ -40,6 +40,9 @@
 9. `20261123000000_db_hardening_fixes.sql` (PR #6, mergeado)
 10. `20261208000000_db_hardening2_p0.sql` (PR #11, mergeado)
 
+## Ventana en prod
+Las migraciones 9 y 10 están mergeadas pero pendientes en la nube. Para aplicarlas, seguir `scripts/PROD-WINDOW-CHECKLIST.md` (pre-checks read-only, backup/PITR, orden 20261208 ↔ 20261123, verificación con `scripts/verify-db-hardening.sql`, smoke de dinero y rollback sin `DOWN`).
+
 ## Gotchas DB
 - `analyses.status` CHECK excluye `pending` en 20261123 (corregido en 20261208).
 - `anomalies` legible por dueño sin `status=completed` → evade paywall (corregido).
