@@ -3,15 +3,12 @@ import { SupabaseMetricsRepository } from './supabase-metrics.repository.js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 interface Overrides {
+  rpcData?: Record<string, unknown> | null
+  rpcError?: { message: string } | null
+  throwOnRpc?: boolean
   profilesCount?: number | null
   profilesError?: { message: string } | null
   throwOnProfiles?: boolean
-  anomaliesCount?: number | null
-  anomaliesError?: { message: string } | null
-  analysesData?: Array<Record<string, unknown>> | null
-  analysesError?: { message: string } | null
-  ordersData?: Array<Record<string, unknown>> | null
-  ordersError?: { message: string } | null
 }
 
 function makeClient(overrides: Overrides = {}): SupabaseClient {
@@ -22,12 +19,6 @@ function makeClient(overrides: Overrides = {}): SupabaseClient {
       if (table === 'profiles') {
         if (o.throwOnProfiles) throw new Error('db down')
         res = { count: o.profilesCount ?? 0, data: null, error: o.profilesError ?? null }
-      } else if (table === 'anomalies') {
-        res = { count: o.anomaliesCount ?? 0, data: null, error: o.anomaliesError ?? null }
-      } else if (table === 'analyses') {
-        res = { data: o.analysesData ?? [], error: o.analysesError ?? null, count: null }
-      } else if (table === 'orders') {
-        res = { data: o.ordersData ?? [], error: o.ordersError ?? null, count: null }
       } else {
         res = { data: [], error: null, count: 0 }
       }
@@ -39,25 +30,24 @@ function makeClient(overrides: Overrides = {}): SupabaseClient {
       })
     }),
   }))
-  return { from } as unknown as SupabaseClient
+  const rpc = vi.fn((_fn: string) => {
+    if (o.throwOnRpc) throw new Error('db down')
+    return Promise.resolve({ data: o.rpcData === undefined ? {
+      totalUsers: 150,
+      totalAnalyses: 3,
+      totalAnomalies: 7,
+      totalRecovered: 40000,
+      revenue: 49800,
+      activeUsers: 2,
+    } : o.rpcData, error: o.rpcError ?? null })
+  })
+  return { from, rpc } as unknown as SupabaseClient
 }
 
 describe('SupabaseMetricsRepository', () => {
   describe('getDashboardMetrics', () => {
     it('aggregates counts, revenue, recovered and active users', async () => {
-      const client = makeClient({
-        profilesCount: 150,
-        anomaliesCount: 7,
-        analysesData: [
-          { id: 'a1', status: 'completed', user_id: 'u1', recoverable_amount: 15000 },
-          { id: 'a2', status: 'completed', user_id: 'u2', recoverable_amount: 25000 },
-          { id: 'a3', status: 'completed', user_id: 'u1', recoverable_amount: 0 },
-        ],
-        ordersData: [
-          { amount_clp: 19900, status: 'paid' },
-          { amount_clp: 29900, status: 'paid' },
-        ],
-      })
+      const client = makeClient({})
       const repo = new SupabaseMetricsRepository(client)
 
       const result = await repo.getDashboardMetrics()
@@ -74,10 +64,14 @@ describe('SupabaseMetricsRepository', () => {
 
     it('returns zeros when there is no data', async () => {
       const client = makeClient({
-        profilesCount: 0,
-        anomaliesCount: 0,
-        analysesData: [],
-        ordersData: [],
+        rpcData: {
+          totalUsers: 0,
+          totalAnalyses: 0,
+          totalAnomalies: 0,
+          totalRecovered: 0,
+          revenue: 0,
+          activeUsers: 0,
+        },
       })
       const repo = new SupabaseMetricsRepository(client)
 
@@ -95,43 +89,25 @@ describe('SupabaseMetricsRepository', () => {
 
     it('throws instead of returning zeros when PostgREST reports an error', async () => {
       const client = makeClient({
-        profilesCount: null,
-        anomaliesCount: null,
-        analysesData: null,
-        ordersData: null,
-        profilesError: { message: 'permission denied' },
-        analysesError: { message: 'permission denied' },
+        rpcError: { message: 'permission denied' },
       })
       const repo = new SupabaseMetricsRepository(client)
 
       await expect(repo.getDashboardMetrics()).rejects.toThrow(
-        'metrics query failed (profiles): permission denied',
+        'metrics query failed (dashboard_metrics): permission denied',
       )
-    })
-
-    it.each([
-      ['anomalies', { anomaliesError: { message: 'relation does not exist' } }],
-      ['analyses', { analysesError: { message: 'statement timeout' } }],
-      ['orders', { ordersError: { message: 'permission denied' } }],
-    ])('throws when only the %s query fails', async (source, overrides) => {
-      const client = makeClient({
-        profilesCount: 150,
-        anomaliesCount: 7,
-        analysesData: [{ id: 'a1', status: 'completed', user_id: 'u1', recoverable_amount: 15000 }],
-        ordersData: [{ amount_clp: 19900, status: 'paid' }],
-        ...overrides,
-      })
-      const repo = new SupabaseMetricsRepository(client)
-
-      await expect(repo.getDashboardMetrics()).rejects.toThrow(`metrics query failed (${source})`)
     })
 
     it('coerces missing recoverable_amount / amount_clp to 0', async () => {
       const client = makeClient({
-        profilesCount: 1,
-        anomaliesCount: 0,
-        analysesData: [{ id: 'a1', user_id: 'u1' }],
-        ordersData: [{ status: 'paid' }],
+        rpcData: {
+          totalUsers: 1,
+          totalAnalyses: 1,
+          totalAnomalies: 0,
+          totalRecovered: 0,
+          revenue: 0,
+          activeUsers: 1,
+        },
       })
       const repo = new SupabaseMetricsRepository(client)
 
@@ -142,17 +118,14 @@ describe('SupabaseMetricsRepository', () => {
       expect(result.activeUsers).toBe(1)
     })
 
-    it('queries the expected tables', async () => {
+    it('calls the rollup rpc', async () => {
       const client = makeClient({})
       const repo = new SupabaseMetricsRepository(client)
 
       await repo.getDashboardMetrics()
 
-      const from = client.from as unknown as ReturnType<typeof vi.fn>
-      expect(from).toHaveBeenCalledWith('profiles')
-      expect(from).toHaveBeenCalledWith('anomalies')
-      expect(from).toHaveBeenCalledWith('analyses')
-      expect(from).toHaveBeenCalledWith('orders')
+      const rpc = client.rpc as unknown as ReturnType<typeof vi.fn>
+      expect(rpc).toHaveBeenCalledWith('get_admin_dashboard_metrics')
     })
   })
 

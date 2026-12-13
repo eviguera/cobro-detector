@@ -44,52 +44,32 @@ export async function adminRoutes(app: FastifyInstance) {
     return reply.send(health)
   })
 
-  app.get('/v1/intelligence', { preHandler: [requireAdmin] }, async (_request, reply) => {
-    const [totalUsersResult, usersWithAnalyses, usersWithAnomalies, allProfiles] = await Promise.all([
-      supabase.from('profiles').select('id', { count: 'exact', head: true }),
-      supabase
-        .from('analyses')
-        .select('user_id')
-        .then(r => {
-          const uniqueUsers = new Set((r.data ?? []).map(a => (a as Record<string, unknown>).user_id as string))
-          return { count: uniqueUsers.size }
-        }),
-      supabase
-        .from('anomalies')
-        .select('user_id')
-        .then(r => {
-          const uniqueUsers = new Set((r.data ?? []).map(a => (a as Record<string, unknown>).user_id as string))
-          return { count: uniqueUsers.size }
-        }),
-      supabase.from('profiles').select('id, created_at'),
-    ])
+  app.get('/v1/intelligence', { preHandler: [requireAdmin] }, async (request, reply) => {
+    try {
+      const { data, error } = await supabase.rpc('get_admin_intelligence_metrics')
+      if (error) throw error
 
-    const totalUsers = totalUsersResult.count ?? 0
-    const activeAnalysts = usersWithAnalyses.count
-    const anomalyUsers = usersWithAnomalies.count
-    const conversionRate = totalUsers > 0 ? ((activeAnalysts / totalUsers) * 100).toFixed(1) : '0.0'
+      const row = (data ?? {}) as Record<string, unknown>
+      const totalUsers = Number(row.totalUsers ?? 0)
+      const usersWithAnalyses = Number(row.usersWithAnalyses ?? 0)
+      const usersWithAnomalies = Number(row.usersWithAnomalies ?? 0)
+      const recentUsers = Number(row.recentUsers ?? 0)
+      const conversionRate = totalUsers > 0 ? ((usersWithAnalyses / totalUsers) * 100).toFixed(1) : '0.0'
+      const churnRiskUsers = Math.max(0, totalUsers - recentUsers)
 
-    const thirtyDaysAgo = new Date()
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
-
-    const profiles = allProfiles.data ?? []
-    const recentUserIds = new Set(
-      profiles
-        .filter(p => new Date((p as Record<string, unknown>).created_at as string) > thirtyDaysAgo)
-        .map(p => (p as Record<string, unknown>).id as string),
-    )
-
-    const churnRiskUsers = totalUsers - recentUserIds.size
-
-    return reply.send({
-      totalUsers,
-      usersWithAnalyses: activeAnalysts,
-      usersWithAnomalies: anomalyUsers,
-      conversionRate: `${conversionRate}%`,
-      churnRisk: {
-        usersAtRisk: churnRiskUsers,
-        threshold: '30 days without activity',
-      },
-    })
+      return reply.send({
+        totalUsers,
+        usersWithAnalyses,
+        usersWithAnomalies,
+        conversionRate: `${conversionRate}%`,
+        churnRisk: {
+          usersAtRisk: churnRiskUsers,
+          threshold: '30 days without activity',
+        },
+      })
+    } catch (err) {
+      request.log.error(err, 'intelligence unavailable')
+      return reply.status(500).send({ error: 'Internal Server Error: intelligence unavailable' })
+    }
   })
 }

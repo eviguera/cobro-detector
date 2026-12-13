@@ -77,6 +77,39 @@ vi.mock('../infrastructure/adapters/supabase-client.js', () => {
           })
         }),
       })),
+      rpc: vi.fn((fn: string) => {
+        const data = mockState.state.current!
+        if (data.failingTable === 'rpc' || data.failingTable === 'analyses') {
+          return Promise.resolve({ data: null, error: { message: 'permission denied for table analyses' } })
+        }
+        if (fn === 'get_admin_dashboard_metrics') {
+          return Promise.resolve({
+            data: {
+              totalUsers: data.profilesCount,
+              totalAnalyses: data.analyses.length,
+              totalAnomalies: data.anomalies.length,
+              totalRecovered: data.analyses.reduce((s, a) => s + Number((a as any).recoverable_amount ?? 0), 0),
+              revenue: data.orders.reduce((s, o) => s + Number((o as any).amount_clp ?? 0), 0),
+              activeUsers: new Set(data.analyses.map(a => (a as any).user_id)).size,
+            },
+            error: null,
+          })
+        }
+        if (fn === 'get_admin_intelligence_metrics') {
+          const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000
+          const recent = data.profiles.filter(p => new Date((p as any).created_at).getTime() > thirtyDaysAgo).length
+          return Promise.resolve({
+            data: {
+              totalUsers: data.profilesCount,
+              usersWithAnalyses: new Set(data.analyses.map(a => (a as any).user_id)).size,
+              usersWithAnomalies: new Set(data.anomalies.map(a => (a as any).user_id)).size,
+              recentUsers: recent,
+            },
+            error: null,
+          })
+        }
+        return Promise.resolve({ data: null, error: null })
+      }),
     })),
   }
 })
@@ -130,7 +163,7 @@ describe('admin routes', () => {
       expect(JSON.parse(res.body)).toEqual({
         totalUsers: 150,
         totalAnalyses: 2,
-        totalAnomalies: 0,
+        totalAnomalies: 2,
         totalRecovered: 40000,
         revenue: 49800,
         activeUsers: 2,

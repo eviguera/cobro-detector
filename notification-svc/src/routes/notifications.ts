@@ -29,45 +29,55 @@ const eventSchema = z.object({
 
 export async function notificationRoutes(app: FastifyInstance) {
   app.post('/v1/send-analysis-notification', { preHandler: [requireAuth] }, async (request, reply) => {
-    const parsed = notificationSchema.safeParse(request.body)
-    if (!parsed.success) {
-      return reply.status(400).send({ error: parsed.error.issues[0].message })
+    try {
+      const parsed = notificationSchema.safeParse(request.body)
+      if (!parsed.success) {
+        return reply.status(400).send({ error: parsed.error.issues[0].message })
+      }
+
+      // HARDENED (2026-11): solo se puede notificar sobre un análisis propio.
+      const { data: analysisRow } = await supabase
+        .from('analyses')
+        .select('user_id')
+        .eq('id', parsed.data.analysisId)
+        .single()
+      const ok = analysisRow
+        ? await requireSelfOr403(request, reply, analysisRow.user_id as string)
+        : false
+      if (!ok) return reply
+
+      // HARDENED (2026-11 destino siempre el email del JWT (anti-spam con Resend).
+      const to = request.authUser.email
+      if (!to || !to.includes('@')) {
+        return reply.status(400).send({ error: 'No recipient email in session' })
+      }
+      const sent = await sendNotification.execute({ ...parsed.data, to })
+
+      return reply.send({ sent })
+    } catch (err) {
+      request.log.error(err, 'send-analysis-notification failed')
+      return reply.status(500).send({ error: 'Internal Server Error' })
     }
-
-    // HARDENED (2026-11): solo se puede notificar sobre un análisis propio.
-    const { data: analysisRow } = await supabase
-      .from('analyses')
-      .select('user_id')
-      .eq('id', parsed.data.analysisId)
-      .single()
-    const ok = analysisRow
-      ? await requireSelfOr403(request, reply, analysisRow.user_id as string)
-      : false
-    if (!ok) return reply
-
-    // HARDENED (2026-11 destino siempre el email del JWT (anti-spam con Resend).
-    const to = request.authUser.email
-    if (!to || !to.includes('@')) {
-      return reply.status(400).send({ error: 'No recipient email in session' })
-    }
-    const sent = await sendNotification.execute({ ...parsed.data, to })
-
-    return reply.send({ sent })
   })
 
   app.post('/v1/events', { preHandler: [requireAuth] }, async (request, reply) => {
-    const parsed = eventSchema.safeParse(request.body)
-    if (!parsed.success) {
-      return reply.status(400).send({ error: parsed.error.issues[0].message })
+    try {
+      const parsed = eventSchema.safeParse(request.body)
+      if (!parsed.success) {
+        return reply.status(400).send({ error: parsed.error.issues[0].message })
+      }
+
+      // HARDENED (2026-11): el evento siempre se atribuye al usuario del token.
+      await trackEvent.execute({
+        user_id: request.authUser.id,
+        event_type: parsed.data.eventType as never,
+        metadata: parsed.data.metadata,
+      })
+
+      return reply.send({ tracked: true })
+    } catch (err) {
+      request.log.error(err, 'track event failed')
+      return reply.status(500).send({ error: 'Internal Server Error' })
     }
-
-    // HARDENED (2026-11): el evento siempre se atribuye al usuario del token.
-    await trackEvent.execute({
-      user_id: request.authUser.id,
-      event_type: parsed.data.eventType as never,
-      metadata: parsed.data.metadata,
-    })
-
-    return reply.send({ tracked: true })
   })
 }
