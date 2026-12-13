@@ -115,7 +115,58 @@ export function TransactionsTable({ transactions, flaggedIds }: TransactionsTabl
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* Vista móvil: tarjetas apiladas */}
+      <ul className="space-y-2 p-3 md:hidden" aria-label="Transacciones del estado de cuenta">
+        {shown.map((tx) => {
+          const isFlagged = flagged.has(tx.id)
+          return (
+            <li
+              key={tx.id}
+              className={cn(
+                'rounded-xl border border-border/60 bg-background p-3',
+                isFlagged && 'border-danger-200 bg-danger-50/70 dark:border-danger-500/30 dark:bg-danger-500/10'
+              )}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-foreground" title={tx.description}>
+                    {tx.description}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">{tx.date}</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p
+                    className={cn(
+                      'font-mono text-sm tabular-nums',
+                      tx.amount < 0 ? 'text-danger-600 dark:text-danger-500' : 'text-success-600 dark:text-success-500'
+                    )}
+                  >
+                    {tx.amount < 0 ? '−' : '+'}
+                    {formatCLP(Math.abs(tx.amount))}
+                  </p>
+                  {isFlagged ? (
+                    <span className="mt-1 inline-flex items-center rounded-full bg-danger-100 px-2 py-0.5 text-2xs font-semibold text-danger-700 dark:bg-danger-500/20 dark:text-danger-500">
+                      Revisar
+                    </span>
+                  ) : (
+                    <span className="mt-1 inline-flex items-center rounded-full bg-success-100 px-2 py-0.5 text-2xs font-semibold text-success-700 dark:bg-success-500/20 dark:text-success-500">
+                      OK
+                    </span>
+                  )}
+                </div>
+              </div>
+            </li>
+          )
+        })}
+        {shown.length === 0 && (
+          <li className="px-3 py-8 text-center text-sm text-muted-foreground">
+            No hay transacciones que coincidan con los filtros.
+          </li>
+        )}
+      </ul>
+
+      {/* Vista desktop: tabla */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <caption className="sr-only">Transacciones del estado de cuenta con su estado de revisión</caption>
           <thead>

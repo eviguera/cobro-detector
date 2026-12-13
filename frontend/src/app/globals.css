@@ -514,6 +514,12 @@
 button, [role="button"], a[href], select, input[type="submit"], input[type="reset"] {
   min-width: 24px;
   min-height: 24px;
+  touch-action: manipulation;
+}
+
+/* Evita scroll horizontal accidental en mobile sin ocultar scroll de tablas */
+body {
+  overflow-x: clip;
 }
 
 /* Micro-interacciones */

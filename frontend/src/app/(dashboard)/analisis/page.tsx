@@ -802,7 +802,7 @@ export default function AnalisisPage() {
           </span>
         </div>
 
-        <div className="mt-6 grid grid-cols-3 gap-4 border-t border-border/60 pt-4">
+        <div className="mt-6 grid grid-cols-1 gap-4 border-t border-border/60 pt-4 sm:grid-cols-3">
           <div>
             <p className="eyebrow">Transacciones</p>
             <p className="num mt-1 text-lg font-semibold">{result.totalTransactions}</p>
