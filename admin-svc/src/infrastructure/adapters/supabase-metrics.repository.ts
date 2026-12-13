@@ -12,30 +12,24 @@ const DEGRADED_HEALTH: SystemHealth = {
   databaseSize: 'unknown',
 }
 
-function toNumber(value: unknown): number {
-  if (typeof value === 'number') return value
-  if (typeof value === 'string') return Number(value) || 0
-  if (typeof value === 'bigint') return Number(value)
-  return 0
-}
-
 export class SupabaseMetricsRepository implements MetricsRepository {
   constructor(private readonly supabase: SupabaseClient) {}
 
   async getDashboardMetrics(): Promise<DashboardMetrics> {
+    // Rollup SQL (get_admin_dashboard_metrics) evita full scan de analyses/orders
+    // en cada render del dashboard (ver migración 20261213000000).
     const { data, error } = await this.supabase.rpc('get_admin_dashboard_metrics')
 
-    assertNoQueryError('dashboard_metrics', error)
+    assertNoQueryError('get_admin_dashboard_metrics', error)
 
-    const row = (data ?? {}) as Record<string, unknown>
-
+    const m = (data ?? {}) as Record<string, unknown>
     return {
-      totalUsers: toNumber(row.totalUsers),
-      totalAnalyses: toNumber(row.totalAnalyses),
-      totalAnomalies: toNumber(row.totalAnomalies),
-      totalRecovered: toNumber(row.totalRecovered),
-      revenue: toNumber(row.revenue),
-      activeUsers: toNumber(row.activeUsers),
+      totalUsers: Number(m.total_users ?? 0),
+      totalAnalyses: Number(m.total_analyses ?? 0),
+      totalAnomalies: Number(m.total_anomalies ?? 0),
+      totalRecovered: Number(m.total_recovered ?? 0),
+      revenue: Number(m.revenue ?? 0),
+      activeUsers: Number(m.active_users ?? 0),
     }
   }
 

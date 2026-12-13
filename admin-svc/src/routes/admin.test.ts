@@ -77,38 +77,26 @@ vi.mock('../infrastructure/adapters/supabase-client.js', () => {
           })
         }),
       })),
-      rpc: vi.fn((fn: string) => {
+      rpc: vi.fn((_name: string) => {
         const data = mockState.state.current!
-        if (data.failingTable === 'rpc' || data.failingTable === 'analyses') {
-          return Promise.resolve({ data: null, error: { message: 'permission denied for table analyses' } })
+        if (data.failingTable) {
+          return Promise.resolve({ data: null, error: { message: 'permission denied for table ' + data.failingTable } })
         }
-        if (fn === 'get_admin_dashboard_metrics') {
-          return Promise.resolve({
-            data: {
-              totalUsers: data.profilesCount,
-              totalAnalyses: data.analyses.length,
-              totalAnomalies: data.anomalies.length,
-              totalRecovered: data.analyses.reduce((s, a) => s + Number((a as any).recoverable_amount ?? 0), 0),
-              revenue: data.orders.reduce((s, o) => s + Number((o as any).amount_clp ?? 0), 0),
-              activeUsers: new Set(data.analyses.map(a => (a as any).user_id)).size,
-            },
-            error: null,
-          })
-        }
-        if (fn === 'get_admin_intelligence_metrics') {
-          const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000
-          const recent = data.profiles.filter(p => new Date((p as any).created_at).getTime() > thirtyDaysAgo).length
-          return Promise.resolve({
-            data: {
-              totalUsers: data.profilesCount,
-              usersWithAnalyses: new Set(data.analyses.map(a => (a as any).user_id)).size,
-              usersWithAnomalies: new Set(data.anomalies.map(a => (a as any).user_id)).size,
-              recentUsers: recent,
-            },
-            error: null,
-          })
-        }
-        return Promise.resolve({ data: null, error: null })
+        const analyses = data.analyses
+        const totalRecovered = analyses.reduce((sum, a) => sum + ((a.recoverable_amount as number) || 0), 0)
+        const revenue = data.orders.reduce((sum, o) => sum + ((o.amount_clp as number) || 0), 0)
+        const activeUsers = new Set(analyses.map(a => a.user_id as string)).size
+        return Promise.resolve({
+          data: {
+            total_users: data.profilesCount,
+            total_analyses: analyses.length,
+            total_anomalies: data.anomalies.length,
+            total_recovered: totalRecovered,
+            revenue,
+            active_users: activeUsers,
+          },
+          error: null,
+        })
       }),
     })),
   }
