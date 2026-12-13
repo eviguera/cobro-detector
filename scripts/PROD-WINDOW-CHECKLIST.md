@@ -63,15 +63,17 @@ SELECT c.relname, c.reloptions
  WHERE n.nspname = 'public'
    AND c.relname IN ('product_events', 'analyses_with_company', 'orders_with_credits');
 
--- 2.6 Policies de anomalies (se espera 1 policy laxa, sin filtro de status)
+-- 2.6 Policies de anomalies (se espera anomalies_select_own sin filtro de status)
 SELECT polname, polcmd, pg_get_expr(polqual, polrelid) AS using_expr
-  FROM pg_policy WHERE polrelid = 'public.anomalies'::regclass;
+  FROM pg_policy WHERE polrelid = 'public.anomalies'::regclass
+ ORDER BY 1;
 
 -- 2.7 Grants de analyses que el hardening debe quitar
 SELECT grantee, privilege_type, column_name
   FROM information_schema.column_privileges
  WHERE table_schema = 'public' AND table_name = 'analyses'
    AND grantee IN ('authenticated', 'anon')
+   AND privilege_type IN ('SELECT', 'UPDATE', 'INSERT')
    AND column_name IN ('anomalies', 'encryption_key_base64', 'status')
  ORDER BY 1, 3, 2;
 
@@ -155,6 +157,8 @@ Alternativa con el wrapper del repo (respeta `ON_ERROR_STOP=1`, sin transacción
 **No usar `apply-prod-migration.sh chain`** para esta ventana: su lista termina en `20261123000000` y no incluye `20261208`.
 
 **No usar `psql --single-transaction`** (ni `-1`): `20261123000000` abre y cierra su propio `BEGIN/COMMIT` y deja los tres `CREATE INDEX CONCURRENTLY` **fuera** de la transacción; envolverlo rompe la migración.
+
+> Aplicar por `psql` **no** registra la migración en `supabase_migrations.schema_migrations`. Si el equipo además usa `supabase db push`, correrá ambas de nuevo (son idempotentes, no rompen) y recién ahí las registrará; avisar en el registro §7 para que nadie se asuste con un "re-apply".
 
 Qué trae cada una (para reconocer fallos en el log):
 
