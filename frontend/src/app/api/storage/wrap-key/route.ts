@@ -49,7 +49,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     const wrappedKey = wrapDataKey(parsed.data.key)
     return NextResponse.json({ wrappedKey })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'No se pudo envolver la clave'
-    return NextResponse.json({ error: message }, { status: 500 })
+    // No filtrar detalles internos (KEK faltante, etc.) al cliente.
+    console.error('No se pudo envolver la clave', error)
+    return NextResponse.json({ error: 'No se pudo envolver la clave' }, { status: 500 })
   }
 }

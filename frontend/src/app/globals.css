@@ -524,3 +524,17 @@ button, [role="button"], a[href], select, input[type="submit"], input[type="rese
   .card-hover { @apply transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md; }
   .link-hover { @apply transition-colors duration-200 hover:text-primary; }
 }
+
+/* Foco visible accesible (WCAG 2.2 AA) — mantiene el estilo original */
+:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+input:focus:not(:focus-visible),
+select:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible) {
+  outline: none;
+}
