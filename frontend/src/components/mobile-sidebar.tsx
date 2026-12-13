@@ -68,6 +68,12 @@ export function MobileSidebar({ creditsLeft, creditsTotal, userName, userEmail, 
     }
   }, [open])
 
+  useEffect(() => {
+    const handler = () => setOpen(true)
+    window.addEventListener('cobrodetector:open-mobile-sidebar', handler)
+    return () => window.removeEventListener('cobrodetector:open-mobile-sidebar', handler)
+  }, [])
+
   const close = () => {
     setOpen(false)
     triggerRef.current?.focus()
