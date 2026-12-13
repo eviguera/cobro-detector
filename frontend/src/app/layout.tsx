@@ -3,6 +3,7 @@ import { Archivo, Instrument_Serif, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import { Toaster } from 'sonner'
 import { ThemeProvider } from 'next-themes'
+import { PostHogProvider } from '@/components/analytics/posthog-provider'
 
 // Fuentes self-hosted: elimina el @import bloqueante a Google Fonts del CSS
 // y mejora LCP/CLS. Los nombres de variable los consume tailwind.config.ts.
@@ -96,15 +97,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Saltar al contenido
         </a>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          {children}
-          <Toaster
-            richColors
-            position="top-right"
-            toastOptions={{
-              className: 'font-sans',
-              duration: 4500,
-            }}
-          />
+          <PostHogProvider>
+            {children}
+            <Toaster
+              richColors
+              position="top-right"
+              toastOptions={{
+                className: 'font-sans',
+                duration: 4500,
+              }}
+            />
+          </PostHogProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -2,6 +2,7 @@
 
 import { AlertTriangle, RefreshCw, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
+import { ErrorTracker } from '@/components/analytics/error-tracker'
 
 export default function DashboardError({
   error,
@@ -16,6 +17,7 @@ export default function DashboardError({
       role="alert"
       aria-live="assertive"
     >
+      <ErrorTracker error={error} scope="dashboard" />
       <div className="w-full max-w-md text-center">
         <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-danger-50 text-danger-600 dark:bg-danger-500/15 dark:text-danger-500">
           <AlertTriangle className="h-6 w-6" aria-hidden="true" />

@@ -6,6 +6,7 @@ import type { Plan } from '@/domain'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { createPaymentPreference } from '@/infrastructure/http/payment-api'
+import { trackEvent } from '@/lib/product-events'
 import { formatPrice, isPercentagePlan } from '@/lib/plans'
 import { cn } from '@/lib/cn'
 
@@ -50,6 +51,7 @@ export function BuyButton({ plan, variant = 'default' }: BuyButtonProps) {
         return
       }
 
+      void trackEvent('payment_initiated', { plan: plan.key, amount_clp: plan.price })
       window.location.href = payUrl
     } catch {
       toast.error('Error de conexión. Intenta nuevamente.')
