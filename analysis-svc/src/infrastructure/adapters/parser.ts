@@ -94,16 +94,16 @@ export async function parseExcelFile(buffer: ArrayBuffer): Promise<ParsedTransac
   const rows: Record<string, string | number>[] = []
   const headers: string[] = []
 
-  worksheet.eachRow((row, rowNumber) => {
+  worksheet.eachRow((row: any, rowNumber: number) => {
     if (rowNumber === 1) {
-      row.eachCell((cell) => {
+      row.eachCell((cell: any) => {
         headers.push(String(cell.value ?? ''))
       })
       return
     }
 
     const rowData: Record<string, string | number> = {}
-    row.eachCell((cell, colNumber) => {
+    row.eachCell((cell: any, colNumber: number) => {
       const header = headers[colNumber - 1] ?? `col_${colNumber}`
       const val = cell.value
       if (val instanceof Date) {

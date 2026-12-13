@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import ExcelJS from 'exceljs'
-import { detectBank, parseCSVLine, parseExcelFile } from './parser'
+import { detectBank, parseCSVLine, parseExcelFile, parsePDFFile } from './parser'
 
 describe('detectBank', () => {
   it('detects Santander by keyword in filename', () => {
@@ -158,5 +158,76 @@ describe('parseExcelFile', () => {
   it('rechaza archivos .xls (OLE2) con un mensaje claro', async () => {
     const ole2 = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0x00, 0x00])
     await expect(parseExcelFile(ole2.buffer)).rejects.toThrow(/\.xls no soportado/)
+  })
+})
+
+describe('parseExcelFile (cobertura adicional)', () => {
+  function csvBuffer(text: string): ArrayBuffer {
+    const bytes = new TextEncoder().encode(text)
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+  }
+
+  it('rechaza buffers que superan el tamaño máximo', async () => {
+    const big = new Uint8Array(10 * 1024 * 1024 + 1)
+    await expect(parseExcelFile(big.buffer)).rejects.toThrow(/Archivo demasiado grande/)
+  })
+
+  it('retorna [] para un workbook sin hojas', async () => {
+    const emptyWorkbook = new ExcelJS.Workbook()
+    const buffer = (await emptyWorkbook.xlsx.writeBuffer()) as unknown as ArrayBuffer
+    const txs = await parseExcelFile(buffer)
+    expect(txs).toEqual([])
+  })
+
+  it('parsea un CSV básico con cabeceras en español', async () => {
+    const csv = 'Fecha,Descripción,Monto\n01/03/2024,COMPRA SUPERMERCADO,-45900\n02/03/2024,ABONO SUELDO,1200000\n'
+    const txs = await parseExcelFile(csvBuffer(csv))
+    expect(txs).toHaveLength(2)
+    expect(txs[0]).toMatchObject({ date: '2024-03-01', description: 'COMPRA SUPERMERCADO', amount: -45900, type: 'debit' })
+    expect(txs[1]).toMatchObject({ date: '2024-03-02', description: 'ABONO SUELDO', amount: 1200000, type: 'credit' })
+  })
+
+  it('elimina BOM y filas vacías', async () => {
+    const csv = '\ufeffFecha,Descripción,Monto\n01/03/2024,COMPRA,-1000\n\n'
+    const txs = await parseExcelFile(csvBuffer(csv))
+    expect(txs).toHaveLength(1)
+  })
+
+  it('resuelve IDs de referencia originales a IDs generados', async () => {
+    const csv = 'Fecha,Descripción,Monto,Id_Transaccion,Id_Transaccion_Referencia\n01/03/2024,COMPRA,-1000,tx-orig-1,\n02/03/2024,REVERSA,1000,tx-orig-2,tx-orig-1\n'
+    const txs = await parseExcelFile(csvBuffer(csv))
+    expect(txs).toHaveLength(2)
+    expect(txs[1].idTransaccionReferencia).toBe(txs[0].id)
+  })
+
+  it('parsea columnas de anomalías pre-etiquetadas en CSV', async () => {
+    const csv = 'Fecha,Descripción,Monto,Tipo_Anomalia,Reclamable,Motivo_Reclamo\n05/04/2024,COMISION COBRADA,-8900,comision,SI,Cobro no informado\n'
+    const [tx] = await parseExcelFile(csvBuffer(csv))
+    expect(tx.tipoAnomalia).toBe('COMISION')
+    expect(tx.reclamable).toBe(true)
+    expect(tx.motivoReclamo).toBe('Cobro no informado')
+  })
+
+  it('retorna [] si el CSV tiene menos de 2 líneas', async () => {
+    expect(await parseExcelFile(csvBuffer('Fecha,Descripción,Monto'))).toEqual([])
+  })
+
+  it('descarta transacciones con monto 0', async () => {
+    const csv = 'Fecha,Descripción,Monto\n01/03/2024,COMPRA,0\n02/03/2024,ABONO,5000\n'
+    const txs = await parseExcelFile(csvBuffer(csv))
+    expect(txs).toHaveLength(1)
+    expect(txs[0].description).toBe('ABONO')
+  })
+})
+
+describe('parsePDFFile (cobertura adicional)', () => {
+  it('rechaza buffers no-PDF sin lanzar error no controlado', async () => {
+    const bad = Buffer.from('not a pdf')
+    await expect(parsePDFFile(bad)).rejects.toBeTruthy()
+  })
+
+  it('rechaza PDFs que superan el tamaño máximo', async () => {
+    const big = Buffer.alloc(10 * 1024 * 1024 + 1)
+    await expect(parsePDFFile(big)).rejects.toThrow(/Archivo demasiado grande/)
   })
 })
