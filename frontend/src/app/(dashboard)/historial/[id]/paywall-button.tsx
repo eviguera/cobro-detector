@@ -6,6 +6,7 @@ import { formatCLP } from '@/lib/utils'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { createUnlockPayment } from '@/infrastructure/http/payment-api'
+import { isTrustedPaymentUrl } from '@/lib/payment-url'
 
 interface Props {
   analysisId: string
@@ -39,8 +40,12 @@ export default function PaywallButton({ analysisId, recoverableAmount, fileName 
         appUrl: window.location.origin,
       })
 
-      if (result.init_point) {
+      if (isTrustedPaymentUrl(result.init_point)) {
         window.location.href = result.init_point
+        return
+      }
+      if (result.init_point) {
+        toast.error('No se pudo obtener un link de pago válido')
         return
       }
 
