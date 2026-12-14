@@ -170,7 +170,7 @@ export default async function DashboardPage() {
                 : "Aún no hay montos recuperables. Sube tu primera cartola y empieza a auditar tus cobros."}
             </p>
 
-            <div className="mt-6 grid grid-cols-3 gap-4 border-t border-white/10 pt-4">
+            <div className="mt-6 grid grid-cols-1 gap-4 border-t border-white/10 pt-4 sm:grid-cols-3">
               <div>
                 <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-white/60">Análisis</p>
                 <p className="num mt-1 text-lg font-semibold">{metrics.analyses}</p>
