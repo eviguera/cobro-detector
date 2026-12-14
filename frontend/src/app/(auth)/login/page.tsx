@@ -6,8 +6,13 @@ import { createClient } from '@/lib/supabase/client'
 import { Shield, Mail, Lock, User, Building2, Loader2, Eye, EyeOff, ArrowLeft, CheckCircle2, ShieldCheck } from 'lucide-react'
 import Link from 'next/link'
 import { toast } from 'sonner'
+import { loginSchema, registerSchema, forgotSchema, resetSchema } from '@/lib/validation/auth'
+import { getFieldErrors } from '@/lib/validation/parse'
+import type { z } from 'zod'
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset'
+
+type FieldName = 'email' | 'password' | 'confirmPassword' | 'fullName' | 'businessName'
 
 const NETWORK_ERROR_MESSAGE =
   'No pudimos conectarte. Revisa tu conexión e intenta de nuevo. Si el problema sigue, escríbenos a soporte@cobrodetector.cl con el código AUTH-503.'
@@ -64,10 +69,20 @@ const CALLBACK_ERRORS: Record<string, string> = {
 }
 
 const inputClass =
-  'w-full rounded-xl border border-input bg-card py-2.5 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground/70 transition-colors focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-ring/20'
+  'w-full rounded-xl border border-input bg-card py-2.5 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-ring/20'
 
 const labelClass = 'mb-1 block text-sm font-medium text-foreground'
 const iconClass = 'pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground'
+
+/** Error de campo accesible: `role="alert"` + id enlazado por aria-describedby. */
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null
+  return (
+    <p id={id} role="alert" className="mt-1 text-xs font-medium text-danger-600 dark:text-danger-500">
+      {message}
+    </p>
+  )
+}
 
 function LoginForm() {
   const searchParams = useSearchParams()
@@ -76,6 +91,7 @@ function LoginForm() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [errorDetail, setErrorDetail] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldName, string>>>({})
   const [showPassword, setShowPassword] = useState(false)
   const [confirmationEmail, setConfirmationEmail] = useState('')
   const [form, setForm] = useState({
@@ -90,6 +106,10 @@ function LoginForm() {
     if (searchParams?.get('reset') === '1') {
       setMode('reset')
     }
+    // La landing enlaza con /login?mode=signup para llevar el CTA directo al registro.
+    if (searchParams?.get('mode') === 'signup') {
+      setMode('register')
+    }
     const callbackError = searchParams?.get('error')
     if (callbackError) {
       setError(CALLBACK_ERRORS[callbackError] ?? CALLBACK_ERRORS.auth_callback)
@@ -99,6 +119,7 @@ function LoginForm() {
   const clearAuthError = () => {
     setError('')
     setErrorDetail('')
+    setFieldErrors({})
   }
 
   const showAuthError = (message: string) => {
@@ -108,6 +129,30 @@ function LoginForm() {
     setErrorDetail(process.env.NODE_ENV !== 'production' ? message : '')
   }
 
+  /**
+   * Valida con zod antes de enviar. Devuelve null si es inválido (y pinta los
+   * errores inline); los datos normalizados si es válido.
+   */
+  const validate = <S extends z.ZodType>(
+    schema: S,
+    values: unknown,
+    fields: FieldName[]
+  ): z.output<S> | null => {
+    const parsed = schema.safeParse(values)
+    if (parsed.success) {
+      setFieldErrors({})
+      return parsed.data
+    }
+    const errors = getFieldErrors(parsed.error)
+    const scoped: Partial<Record<FieldName, string>> = {}
+    for (const field of fields) {
+      if (errors[field]) scoped[field] = errors[field]
+    }
+    setFieldErrors(scoped)
+    setError('Revisa los campos marcados antes de continuar.')
+    return null
+  }
+
   const updateField = (field: keyof typeof form, value: string) => {
     setForm((current) => ({ ...current, [field]: value }))
     if (error) clearAuthError()
@@ -115,13 +160,20 @@ function LoginForm() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
-    setLoading(true)
     clearAuthError()
+
+    const data = validate(loginSchema, { email: form.email, password: form.password }, [
+      'email',
+      'password',
+    ])
+    if (!data) return
+
+    setLoading(true)
 
     try {
       const { error: loginError } = await supabase.auth.signInWithPassword({
-        email: form.email,
-        password: form.password,
+        email: data.email,
+        password: data.password,
       })
 
       if (loginError) {
@@ -139,30 +191,52 @@ function LoginForm() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
-    setLoading(true)
     clearAuthError()
 
-    try {
-      const { data, error: registerError } = await supabase.auth.signUp({
+    const data = validate(
+      registerSchema,
+      {
         email: form.email,
         password: form.password,
+        confirmPassword: form.confirmPassword,
+        fullName: form.fullName,
+        businessName: form.businessName,
+      },
+      ['email', 'password', 'confirmPassword', 'fullName', 'businessName']
+    )
+    if (!data) return
+
+    setLoading(true)
+
+    try {
+      const { data: signUpData, error: registerError } = await supabase.auth.signUp({
+        email: data.email,
+        password: data.password,
         options: {
-          data: { full_name: form.fullName, business_name: form.businessName },
+          data: { full_name: data.fullName, business_name: data.businessName || undefined },
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
       })
 
       if (registerError) {
+        // Anti-enumeración: si el email ya está registrado no lo confirmamos;
+        // mostramos la misma pantalla de "revisa tu correo" que en un registro
+        // nuevo. El detalle real solo en desarrollo.
+        if (registerError.message.toLowerCase().includes('user already registered')) {
+          setErrorDetail(process.env.NODE_ENV !== 'production' ? registerError.message : '')
+          setConfirmationEmail(data.email)
+          return
+        }
         showAuthError(registerError.message)
         return
       }
 
-      if (data.session) {
+      if (signUpData.session) {
         window.location.href = '/dashboard'
         return
       }
 
-      setConfirmationEmail(form.email)
+      setConfirmationEmail(data.email)
     } catch (err) {
       showAuthError(toErrorMessage(err))
     } finally {
@@ -172,11 +246,15 @@ function LoginForm() {
 
   const handleForgot = async (e: React.FormEvent) => {
     e.preventDefault()
-    setLoading(true)
     clearAuthError()
 
+    const data = validate(forgotSchema, { email: form.email }, ['email'])
+    if (!data) return
+
+    setLoading(true)
+
     try {
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(form.email, {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(data.email, {
         redirectTo: `${window.location.origin}/auth/callback?type=recovery`,
       })
 
@@ -185,7 +263,7 @@ function LoginForm() {
         return
       }
 
-      setConfirmationEmail(form.email)
+      setConfirmationEmail(data.email)
     } catch (err) {
       showAuthError(toErrorMessage(err))
     } finally {
@@ -197,19 +275,17 @@ function LoginForm() {
     e.preventDefault()
     clearAuthError()
 
-    if (form.password.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres.')
-      return
-    }
-    if (form.password !== form.confirmPassword) {
-      setError('Las contraseñas no coinciden.')
-      return
-    }
+    const data = validate(
+      resetSchema,
+      { password: form.password, confirmPassword: form.confirmPassword },
+      ['password', 'confirmPassword']
+    )
+    if (!data) return
 
     setLoading(true)
 
     try {
-      const { error: updateError } = await supabase.auth.updateUser({ password: form.password })
+      const { error: updateError } = await supabase.auth.updateUser({ password: data.password })
 
       if (updateError) {
         showAuthError(updateError.message)
@@ -400,6 +476,7 @@ function LoginForm() {
               ) : null}
 
               <form
+                noValidate
                 onSubmit={
                   mode === 'login'
                     ? handleLogin
@@ -425,9 +502,12 @@ function LoginForm() {
                           placeholder="Juan Pérez"
                           value={form.fullName}
                           onChange={(e) => updateField('fullName', e.target.value)}
+                          aria-invalid={Boolean(fieldErrors.fullName)}
+                          aria-describedby={fieldErrors.fullName ? 'full-name-error' : undefined}
                           className={inputClass}
                         />
                       </div>
+                      <FieldError id="full-name-error" message={fieldErrors.fullName} />
                     </div>
 
                     <div>
@@ -443,9 +523,12 @@ function LoginForm() {
                           placeholder="Carnicería El Principal"
                           value={form.businessName}
                           onChange={(e) => updateField('businessName', e.target.value)}
+                          aria-invalid={Boolean(fieldErrors.businessName)}
+                          aria-describedby={fieldErrors.businessName ? 'business-name-error' : undefined}
                           className={inputClass}
                         />
                       </div>
+                      <FieldError id="business-name-error" message={fieldErrors.businessName} />
                     </div>
                   </>
                 ) : null}
@@ -462,9 +545,12 @@ function LoginForm() {
                       placeholder="tu@email.com"
                       value={form.email}
                       onChange={(e) => updateField('email', e.target.value)}
+                      aria-invalid={Boolean(fieldErrors.email)}
+                      aria-describedby={fieldErrors.email ? 'email-error' : undefined}
                       className={inputClass}
                     />
                   </div>
+                  <FieldError id="email-error" message={fieldErrors.email} />
                 </div>
 
                 {mode !== 'forgot' ? (
@@ -494,7 +580,13 @@ function LoginForm() {
                         placeholder="Mínimo 6 caracteres"
                         value={form.password}
                         onChange={(e) => updateField('password', e.target.value)}
-                        aria-describedby={mode !== 'login' ? 'password-help' : undefined}
+                        aria-invalid={Boolean(fieldErrors.password)}
+                        aria-describedby={[
+                          mode !== 'login' ? 'password-help' : undefined,
+                          fieldErrors.password ? 'password-error' : undefined,
+                        ]
+                          .filter(Boolean)
+                          .join(' ') || undefined}
                         className={`${inputClass} pr-11`}
                       />
                       <button
@@ -508,10 +600,11 @@ function LoginForm() {
                       </button>
                     </div>
                     {mode !== 'login' ? (
-                      <p id="password-help" className="mt-1.5 text-[11px] text-muted-foreground">
+                      <p id="password-help" className="mt-1.5 text-xs text-muted-foreground">
                         Usa al menos 6 caracteres. No necesitas símbolos especiales.
                       </p>
                     ) : null}
+                    <FieldError id="password-error" message={fieldErrors.password} />
                   </div>
                 ) : null}
 
@@ -529,9 +622,12 @@ function LoginForm() {
                         placeholder="Repite la contraseña"
                         value={form.confirmPassword}
                         onChange={(e) => updateField('confirmPassword', e.target.value)}
+                        aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                        aria-describedby={fieldErrors.confirmPassword ? 'confirm-password-error' : undefined}
                         className={inputClass}
                       />
                     </div>
+                    <FieldError id="confirm-password-error" message={fieldErrors.confirmPassword} />
                   </div>
                 ) : null}
 
@@ -563,7 +659,7 @@ function LoginForm() {
                 ) : null}
               </div>
 
-              <div className="mt-8 flex items-start gap-2 rounded-xl border border-border/70 bg-secondary/30 px-3.5 py-3 text-[11px] leading-relaxed text-muted-foreground">
+              <div className="mt-8 flex items-start gap-2 rounded-xl border border-border/70 bg-secondary/30 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success-600 dark:text-success-500" aria-hidden="true" />
                 No te pedimos claves bancarias ni acceso a tu cuenta. Solo necesitamos la cartola que descargas tú.
               </div>

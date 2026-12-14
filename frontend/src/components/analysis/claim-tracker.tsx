@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react'
 import { CalendarPlus, CheckCircle2, Clock3, Landmark, Loader2, Scale, Send } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
+import { claimTrackingSchema } from '@/lib/validation/forms'
+import { firstErrorMessage } from '@/lib/validation/parse'
 import { trackEvent } from '@/lib/product-events'
 import { cn } from '@/lib/utils'
 
@@ -113,14 +115,27 @@ export function ClaimTracker({ analysisId, initial, title = 'Reclamo CobroDetect
         return
       }
 
+      // Validación cliente: estado dentro del enum, fechas ISO y notas ≤ 1000.
+      const parsed = claimTrackingSchema.safeParse({
+        analysisId,
+        status: next.status,
+        sentAt: next.sent_at ?? sentAt,
+        responseAt: next.response_at ?? responseAt,
+        notes: next.notes ?? notes,
+      })
+      if (!parsed.success) {
+        toast.error(firstErrorMessage(parsed.error))
+        return
+      }
+
       const { error } = await supabase.from('claim_tracking').upsert(
         {
           analysis_id: analysisId,
           user_id: user.id,
-          status: next.status,
-          sent_at: next.sent_at ?? sentAt,
-          response_at: next.response_at ?? responseAt,
-          notes: next.notes ?? notes,
+          status: parsed.data.status,
+          sent_at: parsed.data.sentAt ?? null,
+          response_at: parsed.data.responseAt ?? null,
+          notes: parsed.data.notes ?? '',
         },
         { onConflict: 'analysis_id' }
       )
