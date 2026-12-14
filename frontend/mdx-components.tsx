@@ -32,7 +32,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
       <strong className="font-semibold text-gray-900 dark:text-gray-100">{children}</strong>
     ),
     blockquote: ({ children }) => (
-      <blockquote className="border-l-4 border-blue-500 pl-4 py-2 my-4 bg-blue-50 dark:bg-blue-950/20 rounded-r-lg text-gray-700 dark:text-gray-300 italic">
+      <blockquote className="border border-blue-200 dark:border-blue-800 pl-4 py-2 my-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg text-gray-700 dark:text-gray-300 italic">
         {children}
       </blockquote>
     ),

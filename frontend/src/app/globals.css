@@ -305,13 +305,6 @@
     @apply border-t border-border/80;
   }
 
-  .grid-paper {
-    background-image:
-      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-    background-size: 56px 56px;
-  }
-
   /* Fondo de puntos usado en el hero de la landing. */
   .grid-backdrop {
     background-image: radial-gradient(circle at 1px 1px, var(--grid-line) 1.2px, transparent 0);

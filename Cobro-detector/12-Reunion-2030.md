@@ -1,0 +1,1 @@
+/Users/eduardoviguera/orca/cobro-detector/knowledge/12-Reunion-2030.md

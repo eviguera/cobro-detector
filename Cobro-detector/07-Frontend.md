@@ -1,0 +1,1 @@
+/Users/eduardoviguera/orca/cobro-detector/knowledge/07-Frontend.md

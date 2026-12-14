@@ -115,7 +115,7 @@ export default async function BlogPostPage({ params }: PageProps) {
             }
             if (trimmed.startsWith('> ')) {
               return (
-                <blockquote key={i} className="border-l-4 border-blue-500 pl-4 py-2 my-4 bg-blue-50 dark:bg-blue-950/20 rounded-r-lg text-foreground italic">
+                <blockquote key={i} className="border border-blue-200 dark:border-blue-800 pl-4 py-2 my-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg text-foreground italic">
                   {trimmed.replace('> ', '')}
                 </blockquote>
               )
