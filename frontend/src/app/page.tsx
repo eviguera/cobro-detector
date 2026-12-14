@@ -99,7 +99,7 @@ export default function LandingPage() {
       {/* NAV */}
       <header className="site-header sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-xl">
         <div className="hidden border-b border-border/60 md:block">
-          <div className="mx-auto flex h-7 max-w-6xl items-center justify-between px-6 font-mono text-[9px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+          <div className="mx-auto flex h-7 max-w-6xl items-center justify-between px-6 font-mono text-2xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
             <span>CobroDetector · Informe financiero</span>
             <span>Chile · {new Date().toLocaleDateString('es-CL', { day: '2-digit', month: 'long', year: 'numeric' })}</span>
           </div>
@@ -206,12 +206,12 @@ export default function LandingPage() {
                   </div>
                 ))}
               </dl>
-              <p className="mt-3 text-2xs text-muted-foreground">*Con Plan Platino: pagas solo el 20% de lo recuperado.</p>
+              <p className="mt-3 text-xs text-muted-foreground">*Con Plan Platino: pagas solo el 20% de lo recuperado.</p>
             </div>
 
             {/* Mock del reporte */}
             <div className="relative mx-auto w-full max-w-md lg:max-w-none lg:rotate-[1.2deg]">
-              <div className="absolute -top-3 left-8 z-10 rounded-t-md bg-primary px-3 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-primary-foreground">
+              <div className="absolute -top-3 left-8 z-10 rounded-t-md bg-primary px-3 py-1 font-mono text-2xs font-semibold uppercase tracking-[0.18em] text-primary-foreground">
                 Expediente confidencial
               </div>
               <div className="dossier relative overflow-hidden rounded-b-xl rounded-t-none">
@@ -579,7 +579,7 @@ export default function LandingPage() {
               <Link href="/login" className="inline-flex min-h-6 items-center hover:text-foreground">Iniciar sesión</Link>
             </nav>
           </div>
-          <div className="flex flex-col items-start justify-between gap-2 border-t border-border pt-5 text-2xs text-muted-foreground sm:flex-row sm:items-center">
+          <div className="flex flex-col items-start justify-between gap-2 border-t border-border pt-5 text-xs text-muted-foreground sm:flex-row sm:items-center">
             <p>© {new Date().getFullYear()} CobroDetector. Hecho en Chile para emprendedores chilenos.</p>
             <p>La CMF recibe reclamos en cmfchile.cl si el banco no responde en 10 días hábiles.</p>
           </div>
