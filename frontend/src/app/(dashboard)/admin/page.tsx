@@ -17,14 +17,23 @@ export default async function AdminPage() {
   const { data: profile } = await supabase.from('profiles').select('is_admin').eq('id', user.id).single()
   if (!profile?.is_admin) redirect('/dashboard')
 
-  const { count: usersCount } = await supabase.from('profiles').select('id', { count: 'exact', head: true })
-  const { count: analysesCount } = await supabase.from('analyses').select('id', { count: 'exact', head: true })
-  const { count: anomaliesCount } = await supabase.from('anomalies').select('id', { count: 'exact', head: true })
-  const { count: weekCount } = await supabase.from('analyses').select('id', { count: 'exact', head: true })
-    .gte('created_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
+  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
 
-  const { data: orders } = await supabase.from('orders').select('amount_clp').eq('status', 'paid')
-  const revenue = (orders || []).reduce((s, o) => s + (o.amount_clp || 0), 0)
+  const [
+    { count: usersCount },
+    { count: analysesCount },
+    { count: anomaliesCount },
+    { count: weekCount },
+    { data: metrics },
+  ] = await Promise.all([
+    supabase.from('profiles').select('id', { count: 'exact', head: true }),
+    supabase.from('analyses').select('id', { count: 'exact', head: true }),
+    supabase.from('anomalies').select('id', { count: 'exact', head: true }),
+    supabase.from('analyses').select('id', { count: 'exact', head: true }).gte('created_at', weekAgo),
+    supabase.rpc('get_admin_dashboard_metrics'),
+  ])
+
+  const revenue = (metrics as { revenue?: number } | null)?.revenue ?? 0
 
   const { data: recentAnalyses } = await supabase.from('analyses')
     .select('id, file_name, bank, anomalies_count, recoverable_amount, status, created_at')

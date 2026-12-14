@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef, Suspense } from 'react'
 import {
   Upload,
   FileText,
@@ -67,7 +67,7 @@ const BANKS = [
   'Ripley',
 ]
 
-export default function AnalisisPage() {
+function AnalisisPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const planFromUrl = searchParams?.get('plan') ?? null
@@ -962,5 +962,20 @@ export default function AnalisisPage() {
         Guarda el reporte. Si el banco no responde en 10 días hábiles, puedes escalar el caso a la CMF.
       </div>
     </div>
+  )
+}
+
+
+export default function AnalisisPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[40vh] items-center justify-center">
+          <span className="text-sm text-muted-foreground">Cargando…</span>
+        </div>
+      }
+    >
+      <AnalisisPageContent />
+    </Suspense>
   )
 }

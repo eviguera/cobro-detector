@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { formatCLP, getAnomalyTypeLabel, getSeverityLabel } from '@/lib/utils'
 import { escapeXml } from '@/lib/security'
 import { SEVERITY } from '@/lib/constants'
-import { generateWordDocument, generatePDFDocument } from '@/lib/document-generator'
+// Carga diferida: docx/pdf-lib son pesados; se importan solo al descargar.
 import { Button } from '@/components/ui/button'
 import { trackEvent } from '@/lib/product-events'
 import { bankClaimChannel } from '@/lib/claim-channels'
@@ -271,6 +271,7 @@ ${cobroCards}
   const handleDownload = async () => {
     setLoading(true)
     try {
+      const { generatePDFDocument, generateWordDocument } = await import('@/lib/document-generator')
       const date = new Date(analysis.created_at).toLocaleDateString('es-CL')
 
       const letterData = {

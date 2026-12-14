@@ -34,7 +34,9 @@ export async function middleware(request: NextRequest) {
   const isProtected = pathname.startsWith('/dashboard') ||
     pathname.startsWith('/analisis') ||
     pathname.startsWith('/historial') ||
-    pathname.startsWith('/precios')
+    pathname.startsWith('/precios') ||
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/referidos')
 
   if (isProtected && !user) {
     const url = request.nextUrl.clone()
@@ -52,5 +54,14 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|ico)$).*)'],
+  matcher: [
+    '/',
+    '/login',
+    '/dashboard/:path*',
+    '/analisis/:path*',
+    '/historial/:path*',
+    '/precios/:path*',
+    '/admin/:path*',
+    '/referidos/:path*',
+  ],
 }
