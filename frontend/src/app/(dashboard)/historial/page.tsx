@@ -386,7 +386,7 @@ export default async function HistorialPage({ searchParams }: Props) {
                     <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Anterior
                   </Link>
                 ) : (
-                  <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground/50">
+                  <span aria-disabled="true" className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground">
                     <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Anterior
                   </span>
                 )}
@@ -395,7 +395,7 @@ export default async function HistorialPage({ searchParams }: Props) {
                     Siguiente <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 ) : (
-                  <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground/50">
+                  <span aria-disabled="true" className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground">
                     Siguiente <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                 )}

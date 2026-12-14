@@ -1,11 +1,13 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 /**
- * Gate de accesibilidad (axe-core) para las rutas públicas.
+ * Gate de accesibilidad (axe-core) para las rutas públicas y protegidas.
  *
  * Reglas: WCAG 2.0 / 2.1 / 2.2 niveles A y AA.
  * Criterio de fallo: severidad `critical` y `serious`.
+ *
+ * Viewports: 1280x720 (desktop) y 375x667 (móvil), como pide el audit.
  *
  * Allowlist
  * ---------
@@ -17,6 +19,10 @@ import AxeBuilder from '@axe-core/playwright'
  *
  * Para forzar el gate estricto (sin allowlist) en local:
  *   A11Y_NO_ALLOWLIST=1 npx playwright test e2e/accessibility.spec.ts
+ *
+ * Rutas protegidas (/dashboard, /historial, /precios): solo corren si hay
+ * TEST_EMAIL y TEST_PASSWORD (CI o .env.local). Sin credenciales se marcan
+ * `skip` y el resto de la batería corre igual.
  */
 
 type AxeViolation = Awaited<ReturnType<AxeBuilder['analyze']>>['violations'][number]
@@ -71,8 +77,8 @@ function formatViolations(violations: AxeViolation[]): string {
  * heading visible (señal de la app, no de la red) + fuentes cargadas
  * (el color-contrast depende de las métricas finales del texto).
  */
-async function waitForPaint(page: Page, readySelector: () => ReturnType<Page['locator']>) {
-  await expect(readySelector()).toBeVisible()
+async function waitForPaint(page: Page, readySelector: (page: Page) => Locator) {
+  await expect(readySelector(page)).toBeVisible()
   await page.evaluate(async () => {
     await document.fonts.ready
   })
@@ -171,4 +177,77 @@ test.describe('Accesibilidad (axe) — rutas públicas', () => {
     const results = await runAxe(page, '/#precios', '#precios')
     await assertAccessible(page, testInfo, '/#precios', results)
   })
+})
+
+/** Mismo barrido en viewport móvil (375x667): contraste no cambia, pero
+ *  target-size, overflow y layout responsivo sí. */
+test.describe('Accesibilidad (axe) — rutas públicas en móvil', () => {
+  test.use({ viewport: { width: 375, height: 667 } })
+
+  test('landing "/" (móvil) — WCAG 2.2 AA', async ({ page }, testInfo) => {
+    await page.goto('/')
+    await waitForPaint(page, () => page.getByRole('heading', { level: 1 }).first())
+
+    const results = await runAxe(page, '/:mobile')
+    await assertAccessible(page, testInfo, '/:mobile', results)
+  })
+
+  test('"/login" (móvil) — WCAG 2.2 AA', async ({ page }, testInfo) => {
+    await page.goto('/login')
+    await waitForPaint(page, () => page.getByRole('heading', { level: 1 }).first())
+
+    const results = await runAxe(page, '/login:mobile')
+    await assertAccessible(page, testInfo, '/login:mobile', results)
+  })
+})
+
+/**
+ * Rutas protegidas: requieren sesión real (TEST_EMAIL / TEST_PASSWORD contra
+ * Supabase). Sin credenciales se saltan — en CI están configuradas.
+ */
+const HAS_TEST_CREDENTIALS = Boolean(process.env.TEST_EMAIL && process.env.TEST_PASSWORD)
+
+async function login(page: Page) {
+  await page.goto('/login')
+  await page.getByLabel('Email').fill(process.env.TEST_EMAIL as string)
+  await page.getByLabel(/^Contraseña$/).fill(process.env.TEST_PASSWORD as string)
+  await page.getByRole('button', { name: 'Ingresar' }).click()
+  await page.waitForURL(/\/dashboard/)
+}
+
+const PROTECTED_ROUTES: Array<{ path: string; ready: (page: Page) => Locator }> = [
+  { path: '/dashboard', ready: (page) => page.getByRole('heading', { level: 1 }).first() },
+  { path: '/historial', ready: (page) => page.getByRole('heading', { name: /Mis cartolas/i }) },
+  { path: '/precios', ready: (page) => page.getByRole('heading', { name: /Elige tu plan/i }) },
+]
+
+test.describe('Accesibilidad (axe) — rutas protegidas (desktop)', () => {
+  test.skip(!HAS_TEST_CREDENTIALS, 'Requiere TEST_EMAIL y TEST_PASSWORD (no disponibles en este entorno)')
+
+  for (const route of PROTECTED_ROUTES) {
+    test(`"${route.path}" (desktop) — WCAG 2.2 AA`, async ({ page }, testInfo) => {
+      await login(page)
+      await page.goto(route.path)
+      await waitForPaint(page, route.ready)
+
+      const results = await runAxe(page, route.path)
+      await assertAccessible(page, testInfo, route.path, results)
+    })
+  }
+})
+
+test.describe('Accesibilidad (axe) — rutas protegidas (móvil)', () => {
+  test.skip(!HAS_TEST_CREDENTIALS, 'Requiere TEST_EMAIL y TEST_PASSWORD (no disponibles en este entorno)')
+  test.use({ viewport: { width: 375, height: 667 } })
+
+  for (const route of PROTECTED_ROUTES) {
+    test(`"${route.path}" (móvil) — WCAG 2.2 AA`, async ({ page }, testInfo) => {
+      await login(page)
+      await page.goto(route.path)
+      await waitForPaint(page, route.ready)
+
+      const results = await runAxe(page, `${route.path}:mobile`)
+      await assertAccessible(page, testInfo, `${route.path}:mobile`, results)
+    })
+  }
 })
