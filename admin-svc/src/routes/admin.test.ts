@@ -100,6 +100,7 @@ vi.mock('../infrastructure/adapters/supabase-client.js', () => {
               users_with_analyses: activeUsers,
               total_anomalies: data.anomalies.length,
               recent_users: recentUsers,
+
             },
             error: null,
           })
