@@ -38,7 +38,12 @@ export async function authRoutes(app: FastifyInstance) {
   })
 
   app.get('/v1/keys/:userId', async (request, reply) => {
-    const { userId } = request.params as { userId: string }
+    const paramsSchema = z.object({ userId: z.string().min(1) })
+    const parsedParams = paramsSchema.safeParse(request.params ?? {})
+    if (!parsedParams.success) {
+      return reply.status(400).send({ error: parsedParams.error.issues[0].message })
+    }
+    const { userId } = parsedParams.data
 
     // HARDENED (2026-11): solo el dueño puede listar sus API keys (antes público).
     const ok = await requireSelfOr403(request, reply, userId)

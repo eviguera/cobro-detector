@@ -60,7 +60,9 @@ export async function paymentRoutes(app: FastifyInstance) {
       return reply.send(result)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error'
-      return reply.status(400).send({ error: message })
+      const clientError = message === 'Plan inválido'
+      request.log.error({ err: error }, 'create preference failed')
+      return reply.status(clientError ? 400 : 500).send({ error: clientError ? message : 'Internal Server Error' })
     }
   })
 
@@ -79,7 +81,7 @@ export async function paymentRoutes(app: FastifyInstance) {
       // red) → 5xx para que MercadoPago reintente el webhook.
       const clientError = /Firma inválida|Falta firma|Payment ID faltante|Sin referencia externa|externalRef inválido/.test(message)
       request.log.error({ err: error }, 'Webhook processing failed')
-      return reply.status(clientError ? 400 : 500).send({ error: message })
+      return reply.status(clientError ? 400 : 500).send({ error: clientError ? message : 'Internal Server Error' })
     }
   })
 
@@ -115,13 +117,18 @@ export async function paymentRoutes(app: FastifyInstance) {
       })
       return reply.send(result)
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error'
-      return reply.status(400).send({ error: message })
+      request.log.error({ err: error }, 'create unlock payment failed')
+      return reply.status(500).send({ error: 'Internal Server Error' })
     }
   })
 
   app.get('/v1/orders/:id', { preHandler: [requireAuth] }, async (request, reply) => {
-    const { id } = request.params as { id: string }
+    const paramsSchema = z.object({ id: z.string().min(1) })
+    const parsedParams = paramsSchema.safeParse(request.params ?? {})
+    if (!parsedParams.success) {
+      return reply.status(400).send({ error: parsedParams.error.issues[0].message })
+    }
+    const { id } = parsedParams.data
     const order = await orderRepo.findById(id)
 
     if (!order) {

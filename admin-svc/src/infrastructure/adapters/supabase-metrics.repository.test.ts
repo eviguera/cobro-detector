@@ -46,12 +46,12 @@ function makeClient(overrides: Overrides = {}): SupabaseClient {
     const analyses = o.analysesData ?? []
     return {
       data: {
-        total_users: o.profilesCount ?? 0,
-        total_analyses: analyses.length,
-        total_anomalies: o.anomaliesCount ?? 0,
-        total_recovered: analyses.reduce((sum: number, a: any) => sum + (a.recoverable_amount || 0), 0),
+        totalUsers: o.profilesCount ?? 0,
+        totalAnalyses: analyses.length,
+        totalAnomalies: o.anomaliesCount ?? 0,
+        totalRecovered: analyses.reduce((sum: number, a: any) => sum + (a.recoverable_amount || 0), 0),
         revenue: (o.ordersData ?? []).reduce((sum: number, o2: any) => sum + (o2.amount_clp || 0), 0),
-        active_users: new Set(analyses.map((a: any) => a.user_id)).size,
+        activeUsers: new Set(analyses.map((a: any) => a.user_id)).size,
       },
       error: null,
     }

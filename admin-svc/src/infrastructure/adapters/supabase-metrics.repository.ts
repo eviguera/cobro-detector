@@ -24,12 +24,12 @@ export class SupabaseMetricsRepository implements MetricsRepository {
 
     const m = (data ?? {}) as Record<string, unknown>
     return {
-      totalUsers: Number(m.total_users ?? 0),
-      totalAnalyses: Number(m.total_analyses ?? 0),
-      totalAnomalies: Number(m.total_anomalies ?? 0),
-      totalRecovered: Number(m.total_recovered ?? 0),
+      totalUsers: Number(m.totalUsers ?? 0),
+      totalAnalyses: Number(m.totalAnalyses ?? 0),
+      totalAnomalies: Number(m.totalAnomalies ?? 0),
+      totalRecovered: Number(m.totalRecovered ?? 0),
       revenue: Number(m.revenue ?? 0),
-      activeUsers: Number(m.active_users ?? 0),
+      activeUsers: Number(m.activeUsers ?? 0),
     }
   }
 

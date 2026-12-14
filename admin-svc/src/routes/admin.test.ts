@@ -107,14 +107,26 @@ vi.mock('../infrastructure/adapters/supabase-client.js', () => {
         const totalRecovered = analyses.reduce((sum, a) => sum + ((a.recoverable_amount as number) || 0), 0)
         const revenue = data.orders.reduce((sum, o) => sum + ((o.amount_clp as number) || 0), 0)
         const activeUsers = new Set(analyses.map(a => a.user_id as string)).size
+        if (name === 'get_admin_intelligence_metrics') {
+          const recentUsers = data.profiles.filter((p: any) => new Date(p.created_at) > new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)).length
+          return Promise.resolve({
+            data: {
+              totalUsers: data.profilesCount,
+              usersWithAnalyses: activeUsers,
+              usersWithAnomalies: data.anomalies.length,
+              recentUsers,
+            },
+            error: null,
+          })
+        }
         return Promise.resolve({
           data: {
-            total_users: data.profilesCount,
-            total_analyses: analyses.length,
-            total_anomalies: data.anomalies.length,
-            total_recovered: totalRecovered,
+            totalUsers: data.profilesCount,
+            totalAnalyses: analyses.length,
+            totalAnomalies: data.anomalies.length,
+            totalRecovered,
             revenue,
-            active_users: activeUsers,
+            activeUsers,
           },
           error: null,
         })
