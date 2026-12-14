@@ -1973,6 +1973,33 @@ REVOKE EXECUTE ON FUNCTION public.get_admin_dashboard_metrics() FROM PUBLIC, ano
 GRANT EXECUTE ON FUNCTION public.get_admin_dashboard_metrics() TO authenticated, service_role;
 
 -- ---------------------------------------------------------------
+-- 2b) Rollup SQL: métricas de inteligencia (admin-svc).
+--     SECURITY DEFINER, search_path duro, solo service_role.
+-- ---------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.get_admin_intelligence_metrics()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_result JSONB;
+BEGIN
+  SELECT pg_catalog.jsonb_build_object(
+    'total_users',         (SELECT pg_catalog.count(*) FROM public.profiles),
+    'users_with_analyses', (SELECT pg_catalog.count(DISTINCT user_id) FROM public.analyses),
+    'users_with_anomalies',(SELECT pg_catalog.count(DISTINCT user_id) FROM public.anomalies),
+    'recent_users',        (SELECT pg_catalog.count(*) FROM public.profiles WHERE created_at > (pg_catalog.now() - INTERVAL '30 days'))
+  ) INTO v_result;
+
+  RETURN v_result;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.get_admin_intelligence_metrics() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_admin_intelligence_metrics() TO service_role;
+
+-- ---------------------------------------------------------------
 -- 3) Paginación helper: conteo total para historial (evita cargar todo).
 --    Devuelve total de analyses por usuario con filtros opcionales de fecha.
 -- ---------------------------------------------------------------

@@ -77,12 +77,24 @@ vi.mock('../infrastructure/adapters/supabase-client.js', () => {
           })
         }),
       })),
-      rpc: vi.fn((_name: string) => {
+      rpc: vi.fn((name: string) => {
         const data = mockState.state.current!
         if (data.failingTable) {
           return Promise.resolve({ data: null, error: { message: 'permission denied for table ' + data.failingTable } })
         }
         const analyses = data.analyses
+        if (name === 'get_admin_intelligence_metrics') {
+          const recent = data.profiles.filter(p => new Date((p as any).created_at).getTime() > Date.now() - 30 * 24 * 60 * 60 * 1000).length
+          return Promise.resolve({
+            data: {
+              total_users: data.profilesCount,
+              users_with_analyses: new Set(analyses.map(a => a.user_id as string)).size,
+              users_with_anomalies: new Set(data.anomalies.map(a => (a as any).user_id as string)).size,
+              recent_users: recent,
+            },
+            error: null,
+          })
+        }
         const totalRecovered = analyses.reduce((sum, a) => sum + ((a.recoverable_amount as number) || 0), 0)
         const revenue = data.orders.reduce((sum, o) => sum + ((o.amount_clp as number) || 0), 0)
         const activeUsers = new Set(analyses.map(a => a.user_id as string)).size

@@ -50,10 +50,10 @@ export async function adminRoutes(app: FastifyInstance) {
       if (error) throw error
 
       const row = (data ?? {}) as Record<string, unknown>
-      const totalUsers = Number(row.totalUsers ?? 0)
-      const usersWithAnalyses = Number(row.usersWithAnalyses ?? 0)
-      const usersWithAnomalies = Number(row.usersWithAnomalies ?? 0)
-      const recentUsers = Number(row.recentUsers ?? 0)
+      const totalUsers = Number(row.total_users ?? 0)
+      const usersWithAnalyses = Number(row.users_with_analyses ?? 0)
+      const usersWithAnomalies = Number(row.users_with_anomalies ?? 0)
+      const recentUsers = Number(row.recent_users ?? 0)
       const conversionRate = totalUsers > 0 ? ((usersWithAnalyses / totalUsers) * 100).toFixed(1) : '0.0'
       const churnRiskUsers = Math.max(0, totalUsers - recentUsers)
 
