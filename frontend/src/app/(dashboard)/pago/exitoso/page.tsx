@@ -64,8 +64,8 @@ export default async function PagoExitosoPage({ searchParams }: Props) {
           <div className="bg-card rounded-2xl border border-border p-10 max-w-md w-full text-center shadow-sm">
         {isPending ? (
           <>
-            <div className="w-16 h-16 bg-warning-100 rounded-full flex items-center justify-center mx-auto mb-6">
-              <Clock className="w-8 h-8 text-warning-600 dark:text-warning-500" />
+            <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-6">
+              <Clock className="w-8 h-8 text-amber-600" />
             </div>
             <h1 className="text-2xl font-bold text-foreground mb-3">Pago en proceso</h1>
             <p className="text-muted-foreground mb-6">
@@ -74,8 +74,8 @@ export default async function PagoExitosoPage({ searchParams }: Props) {
           </>
         ) : (
           <>
-            <div className="w-16 h-16 bg-success-100 rounded-full flex items-center justify-center mx-auto mb-6">
-              <CheckCircle2 className="w-8 h-8 text-success-600 dark:text-success-500" />
+            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+              <CheckCircle2 className="w-8 h-8 text-green-600" />
             </div>
             <h1 className="text-2xl font-bold text-foreground mb-3">¡Pago exitoso!</h1>
             <p className="text-muted-foreground mb-6">
@@ -86,7 +86,7 @@ export default async function PagoExitosoPage({ searchParams }: Props) {
 
         {credits > 0 && (
           <div className="bg-accent border border-border rounded-xl p-5 mb-6 text-left">
-            <p className="text-xs text-accent-foreground font-medium mb-3 uppercase tracking-wide">Resumen de compra</p>
+            <p className="text-xs text-primary font-medium mb-3 uppercase tracking-wide">Resumen de compra</p>
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Plan</span>
@@ -94,7 +94,7 @@ export default async function PagoExitosoPage({ searchParams }: Props) {
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Créditos</span>
-                <span className="font-medium text-accent-foreground">+{credits} análisis</span>
+                <span className="font-medium text-foreground">+{credits} análisis</span>
               </div>
               {amount > 0 && (
                 <div className="flex justify-between text-sm border-t border-border pt-2 mt-2">

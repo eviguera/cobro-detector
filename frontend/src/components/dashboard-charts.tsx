@@ -1,6 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import { Skeleton } from '@/components/skeleton'
 import type { ActivityChartProps, RecoveryChartProps } from './dashboard-charts-inner'
 
 /**
@@ -14,11 +15,9 @@ const RecoveryChartDynamic = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div
-        className="h-[220px] w-full animate-pulse rounded-lg bg-muted"
-        role="status"
-        aria-label="Cargando gráfico de recuperación"
-      />
+      <div role="status" aria-label="Cargando gráfico de recuperación">
+        <Skeleton className="h-[220px] w-full" />
+      </div>
     ),
   }
 )
@@ -28,11 +27,9 @@ const ActivityChartDynamic = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div
-        className="h-[180px] w-full animate-pulse rounded-lg bg-muted"
-        role="status"
-        aria-label="Cargando gráfico de actividad"
-      />
+      <div role="status" aria-label="Cargando gráfico de actividad">
+        <Skeleton className="h-[180px] w-full" />
+      </div>
     ),
   }
 )

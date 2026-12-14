@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { X, ChevronRight, ChevronLeft, Check } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
 
 interface TourStep {
   target: string
@@ -110,9 +111,10 @@ function getCardPosition(
 
 interface OnboardingTourProps {
   children: React.ReactNode
+  hasAnalyses?: boolean
 }
 
-export function OnboardingTour({ children }: OnboardingTourProps) {
+export function OnboardingTour({ children, hasAnalyses }: OnboardingTourProps) {
   const [currentStep, setCurrentStep] = useState(-1)
   const [dismissed, setDismissed] = useState(true)
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null)
@@ -132,6 +134,43 @@ export function OnboardingTour({ children }: OnboardingTourProps) {
     window.addEventListener('cobrodetector:start-tour', start)
     return () => window.removeEventListener('cobrodetector:start-tour', start)
   }, [])
+
+  // Auto-arranque para usuarios nuevos: si no completó el tour y no tiene
+  // análisis, espera 1s y dispara el tour. No bloquea el primer pantallazo.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    if (localStorage.getItem(STORAGE_KEY) === 'true') return
+
+    let cancelled = false
+    const timer = window.setTimeout(async () => {
+      try {
+        let noAnalyses = true
+        if (hasAnalyses !== undefined) {
+          noAnalyses = !hasAnalyses
+        } else {
+          const supabase = createClient()
+          const { count, error } = await supabase
+            .from('analyses')
+            .select('id', { count: 'exact', head: true })
+          if (error) {
+            // Sin poder verificar, no auto-arrancamos para no molestar.
+            noAnalyses = false
+          } else {
+            noAnalyses = (count ?? 0) === 0
+          }
+        }
+        if (cancelled || !noAnalyses) return
+        window.dispatchEvent(new CustomEvent('cobrodetector:start-tour'))
+      } catch {
+        // Silencioso: el tour sigue disponible desde "Guía rápida".
+      }
+    }, 1000)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [hasAnalyses])
 
   const finish = useCallback(() => {
     localStorage.setItem(STORAGE_KEY, 'true')

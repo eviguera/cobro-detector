@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { formatCLP } from '@/lib/utils'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
@@ -65,16 +66,17 @@ export default function PaywallButton({ analysisId, recoverableAmount, fileName 
   }
 
   return (
-    <button
+    <Button
       onClick={handlePay}
       disabled={loading || chargeAmount <= 0}
-      className="w-full py-3 bg-warning-600 hover:bg-warning-700 dark:bg-warning-500 dark:hover:bg-warning-600 text-warning-50 rounded-xl font-semibold text-sm transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-60"
+      variant="warning"
+      className="w-full"
     >
       {loading ? (
         <><Loader2 className="w-4 h-4 animate-spin" /> Redirigiendo a MercadoPago...</>
       ) : (
         <>Pagar {formatCLP(chargeAmount)} con MercadoPago</>
       )}
-    </button>
+    </Button>
   )
 }

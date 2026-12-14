@@ -1,6 +1,8 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/skeleton'
 import type { RecoveryTrendProps, TrendPoint } from './recovery-trend-inner'
 
 /** recharts se carga de forma diferida (solo en el cliente). */
@@ -9,18 +11,18 @@ const RecoveryTrendDynamic = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div
-        className="rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6"
+      <Card
+        className="p-5 sm:p-6"
         role="status"
         aria-label="Cargando evolución del monto recuperable"
       >
         <div className="mb-5 space-y-2">
-          <div className="h-3 w-40 animate-pulse rounded bg-muted" />
-          <div className="h-7 w-32 animate-pulse rounded bg-muted" />
-          <div className="h-3 w-48 animate-pulse rounded bg-muted" />
+          <Skeleton className="h-3 w-40" />
+          <Skeleton className="h-7 w-32" />
+          <Skeleton className="h-3 w-48" />
         </div>
-        <div className="h-48 w-full animate-pulse rounded-lg bg-muted" />
-      </div>
+        <Skeleton className="h-48 w-full" />
+      </Card>
     ),
   }
 )

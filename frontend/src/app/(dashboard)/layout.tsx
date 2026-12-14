@@ -5,6 +5,7 @@ import { Shield, ChevronRight, Sparkles } from 'lucide-react'
 import type { Profile, Credits } from '@/domain'
 import { SidebarNav } from '@/components/sidebar-nav'
 import { MobileSidebar } from '@/components/mobile-sidebar'
+import { BottomNav } from '@/components/bottom-nav'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { OnboardingTour } from '@/components/onboarding-tour'
 import { FeatureFlag } from '@/components/feature-flag'
@@ -109,7 +110,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </div>
       </aside>
 
-      <main id="main-content" className="min-h-screen flex-1 lg:ml-64">
+      <main id="main-content" className="min-h-screen flex-1 pb-20 lg:ml-64 lg:pb-0">
         <div className="mx-auto max-w-6xl p-4 pt-16 sm:p-6 lg:p-8 xl:p-10 lg:pt-8">
           <FeatureFlag
             flag={FEATURE_FLAGS.ONBOARDING_TOUR}
@@ -121,6 +122,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </div>
       </main>
 
+      <BottomNav />
       <CommandMenu />
     </div>
   )

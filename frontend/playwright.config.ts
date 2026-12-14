@@ -29,6 +29,13 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
     },
+    {
+      name: 'mobile-chrome',
+      use: {
+        ...devices['Pixel 5'],
+        viewport: { width: 375, height: 667 },
+      },
+    },
   ],
   // Arranca Next.js por su cuenta (local y CI). Elimina el arranque manual +
   // loop de espera que vivía en ci.yml: una sola fuente de verdad y el mismo

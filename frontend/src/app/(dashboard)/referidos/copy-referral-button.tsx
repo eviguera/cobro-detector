@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Clipboard, Check } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
 interface CopyReferralButtonProps {
   referralUrl: string
@@ -22,18 +23,14 @@ export function CopyReferralButton({ referralUrl }: CopyReferralButtonProps) {
   }
 
   return (
-    <button
+    <Button
       type="button"
       onClick={handleCopy}
-      className={`flex items-center gap-1.5 px-4 py-3 rounded-xl text-sm font-medium transition-colors shadow-sm ${
-        copied
-          ? 'bg-success-600 text-white hover:bg-success-700 dark:bg-success-500 dark:text-[#081f18] dark:hover:bg-success-600 dark:hover:text-[#081f18]'
-          : 'bg-primary text-primary-foreground hover:bg-primary/90'
-      }`}
+      variant={copied ? 'success' : 'default'}
       aria-live="polite"
     >
       {copied ? <Check className="w-4 h-4" /> : <Clipboard className="w-4 h-4" />}
       {copied ? 'Copiado' : 'Copiar'}
-    </button>
+    </Button>
   )
 }

@@ -17,6 +17,7 @@ import { formatCLP, formatDate } from '@/lib/utils'
 import { filterValidAnalyses, sumAnomalies, sumRecoverable } from '@/lib/analysis-metrics'
 import type { Analysis } from '@/domain'
 import { PageHeader } from '@/components/ui/page-header'
+import { RetryAnalysisButton } from '@/components/analysis/retry-analysis-button'
 import FilterBar from './filter-bar'
 import DeleteAnalysisButton from './delete-button'
 
@@ -62,7 +63,7 @@ async function getAnalysesData(
   const to = from + pageSize - 1
   let query = supabase
     .from('analyses')
-    .select('id, user_id, file_name, bank, status, total_transactions, anomalies_count, recoverable_amount, created_at, period_start, period_end', { count: 'exact' })
+    .select('id, user_id, file_name, bank, status, total_transactions, anomalies_count, recoverable_amount, created_at, period_start, period_end, file_deleted_at', { count: 'exact' })
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .range(from, to)
@@ -277,7 +278,7 @@ export default async function HistorialPage({ searchParams }: Props) {
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-border bg-card">
-          <div className="hidden border-b border-border bg-secondary/40 px-5 py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_90px_90px_120px_110px_40px] sm:gap-4">
+          <div className="hidden border-b border-border bg-secondary/40 px-5 py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_80px_80px_110px_100px_minmax(40px,auto)] sm:gap-4">
             {['Archivo', 'Movimientos', 'Hallazgos', 'Recuperable', 'Estado', ''].map((label, index) => (
               <span
                 key={`${label}-${index}`}
@@ -297,7 +298,7 @@ export default async function HistorialPage({ searchParams }: Props) {
               return (
                 <div
                   key={analysis.id}
-                  className="group relative flex flex-col gap-2 px-4 py-4 transition-colors hover:bg-secondary/30 sm:grid sm:grid-cols-[minmax(0,1fr)_90px_90px_120px_110px_40px] sm:items-center sm:gap-4 sm:px-5"
+                  className="group relative flex flex-col gap-2 px-4 py-4 transition-colors hover:bg-secondary/30 sm:grid sm:grid-cols-[minmax(0,1fr)_80px_80px_110px_100px_minmax(40px,auto)] sm:items-center sm:gap-4 sm:px-5"
                 >
                   <Link href={`/historial/${analysis.id}`} className="absolute inset-0 z-0" aria-label={`Ver análisis ${analysis.file_name}`} />
 
@@ -369,7 +370,14 @@ export default async function HistorialPage({ searchParams }: Props) {
                     </span>
                   </div>
 
-                  <div className="relative z-20 flex items-center justify-end sm:justify-center">
+                  <div className="relative z-20 flex items-center justify-end gap-1.5 sm:justify-end">
+                    {isInvalid ? (
+                      <RetryAnalysisButton
+                        analysisId={analysis.id}
+                        canRetryFromFile={!analysis.file_deleted_at}
+                        variant="compact"
+                      />
+                    ) : null}
                     <DeleteAnalysisButton id={analysis.id} fileName={analysis.file_name} />
                   </div>
                 </div>

@@ -7,7 +7,7 @@ import {
   getPlanPriceDescription,
   getPlanPriceLabel,
 } from '@/lib/plans'
-import { cn } from '@/lib/cn'
+import { cn } from '@/lib/utils'
 
 interface PlanComparisonProps {
   /** CTA de cada plan, provisto por la página (Link de registro o botón de compra). */

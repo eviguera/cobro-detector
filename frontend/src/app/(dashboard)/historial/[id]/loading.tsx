@@ -13,7 +13,7 @@ export default function AnalysisDetailLoading() {
         <div className="rounded-2xl border border-border bg-card p-6">
           <Skeleton className="h-3 w-32" />
           <Skeleton className="mt-3 h-11 w-64 max-w-full" />
-          <div className="mt-6 grid grid-cols-3 gap-4 border-t border-border pt-4">
+          <div className="mt-6 grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-3">
             {Array.from({ length: 3 }).map((_, index) => (
               <div key={index} className="space-y-2">
                 <Skeleton className="h-2.5 w-20" />

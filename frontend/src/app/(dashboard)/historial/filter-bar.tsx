@@ -33,7 +33,7 @@ export default function FilterBar({ current, q }: Props) {
           className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
             current === opt.value
               ? 'bg-card text-foreground shadow-sm'
-              : 'text-muted-foreground'
+              : 'text-muted-foreground hover:text-muted-foreground'
           }`}
         >
           {opt.label}

@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Loader2,
-  RotateCcw,
   Lock,
   ShieldCheck,
   FileText,
@@ -31,6 +30,8 @@ import { TransactionsTable } from '@/components/analysis/transactions-table'
 import DownloadReportButton from './download-report-button'
 import PaywallButton from './paywall-button'
 import AutoRefresh from './auto-refresh'
+import ShareReportButton from './share-report-button'
+import { RetryAnalysisButton } from '@/components/analysis/retry-analysis-button'
 
 interface Props {
   params: { id: string }
@@ -102,8 +103,12 @@ export default async function AnalysisDetailPage({ params }: Props) {
   }
 
   if (analysis.status === 'error' || analysis.status === 'failed') {
+    // El worker borra el archivo en fallos de negocio; si `file_deleted_at`
+    // sigue vacío, el mismo registro se puede reencolar sin volver a subirlo.
+    const canRetryFromFile = !analysis.file_deleted_at
+
     return (
-      <div className="mx-auto max-w-2xl animate-fade-in">
+      <div className="mx-auto max-w-2xl animate-fade-in pb-24 md:pb-0">
         <Link href="/historial" className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Volver al historial
         </Link>
@@ -119,14 +124,26 @@ export default async function AnalysisDetailPage({ params }: Props) {
           <p className="mt-1 text-xs text-muted-foreground">
             El archivo puede estar dañado o el servicio no respondió. No se descontó crédito.
           </p>
-          <Link
-            href="/analisis"
-            className="mt-6 inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Reintentar análisis
-          </Link>
+          <div className="mt-6 hidden md:block">
+            <RetryAnalysisButton analysisId={analysis.id} canRetryFromFile={canRetryFromFile} />
+          </div>
         </Card>
+
+        {/* Acción fija en móvil: reintentar sin volver a buscar el botón */}
+        <div
+          role="region"
+          aria-label="Acciones del análisis con error"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur md:hidden"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        >
+          <div className="mx-auto max-w-2xl px-4 py-3">
+            <RetryAnalysisButton
+              analysisId={analysis.id}
+              canRetryFromFile={canRetryFromFile}
+              className="w-full"
+            />
+          </div>
+        </div>
       </div>
     )
   }
@@ -149,7 +166,7 @@ export default async function AnalysisDetailPage({ params }: Props) {
             {analysis.file_name} · {analysis.bank ?? 'Banco no detectado'} · {formatDate(analysis.created_at)}
           </p>
 
-          <div className="mt-6 grid grid-cols-3 gap-3">
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {[
               { label: 'Hallazgos', value: String(analysis.anomalies_count) },
               { label: 'Recuperable', value: formatCLP(analysis.recoverable_amount) },
@@ -250,7 +267,7 @@ export default async function AnalysisDetailPage({ params }: Props) {
             </span>
           </div>
 
-          <div className="mt-6 grid grid-cols-3 gap-4 border-t border-border pt-4">
+          <div className="mt-6 grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-3">
             <div>
               <p className="eyebrow">Transacciones</p>
               <p className="num mt-1 text-lg font-semibold">{analysis.total_transactions}</p>
@@ -385,7 +402,7 @@ export default async function AnalysisDetailPage({ params }: Props) {
       </p>
       </div>
 
-      {/* Acciones fijas en móvil: monto + descarga, sin duplicar el botón de escritorio */}
+      {/* Acciones fijas en móvil: monto + descarga/compartir, sin duplicar el botón de escritorio */}
       {reportUnlocked ? (
         <div
           role="region"
@@ -393,21 +410,35 @@ export default async function AnalysisDetailPage({ params }: Props) {
           className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur md:hidden"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
-          <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
-            <div className="min-w-0">
+          <div className="mx-auto max-w-2xl px-4 py-3">
+            <div className="mb-2.5 flex items-baseline justify-between gap-3">
               <p className="eyebrow">Recuperable</p>
-              <p className="num truncate text-base font-semibold text-foreground">
+              <p className="num truncate text-sm font-semibold text-foreground">
                 {insights.counts.total > 0 ? formatCLP(insights.recoverable) : 'Sin montos para reclamar'}
               </p>
             </div>
             {insights.counts.total > 0 ? (
-              <div className="shrink-0 [&_select]:hidden">
-                <DownloadReportButton analysis={analysis} anomalies={anomalies} transactions={transactions} />
+              <div className="flex items-stretch gap-2">
+                <DownloadReportButton
+                  analysis={analysis}
+                  anomalies={anomalies}
+                  transactions={transactions}
+                  label="Descargar reporte"
+                  hideFormatSelect
+                  className="min-w-0 flex-1 [&_button]:w-full [&_button]:px-3 [&_button]:text-[13px]"
+                />
+                <ShareReportButton analysisId={analysis.id} fileName={analysis.file_name} />
               </div>
             ) : (
-              <Link href="/historial" className="shrink-0 text-xs font-medium text-primary hover:underline">
-                Volver al historial
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/historial"
+                  className="inline-flex h-10 flex-1 items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
+                >
+                  Volver al historial
+                </Link>
+                <ShareReportButton analysisId={analysis.id} fileName={analysis.file_name} />
+              </div>
             )}
           </div>
         </div>

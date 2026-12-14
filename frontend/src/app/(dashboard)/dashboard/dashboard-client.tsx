@@ -80,7 +80,7 @@ export function DashboardClient({ analyses, emptyState }: DashboardClientProps) 
               onClick={() => setStatus(filter.value)}
               aria-pressed={status === filter.value}
               className={cn(
-                'h-8 rounded-lg px-2.5 text-xs font-medium transition-colors',
+                'min-h-[40px] rounded-lg px-2.5 text-xs font-medium transition-colors focus-visible:bg-card',
                 status === filter.value
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-surface-muted text-muted-foreground hover:text-foreground'
