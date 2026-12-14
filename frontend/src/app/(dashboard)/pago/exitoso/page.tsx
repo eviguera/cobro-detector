@@ -7,14 +7,15 @@ import type { Order } from '@/types/database.types'
 import { PaymentSuccessTracker } from '@/components/analytics/payment-success-tracker'
 
 interface Props {
-  searchParams: { order?: string; pending?: string }
+  searchParams: Promise<{ order?: string; pending?: string }>
 }
 
 export const metadata: Metadata = { title: 'Pago exitoso' }
 
 export default async function PagoExitosoPage({ searchParams }: Props) {
-  const isPending = searchParams.pending === 'true'
-  const orderId = searchParams.order
+  const sp = await searchParams
+  const isPending = sp.pending === 'true'
+  const orderId = sp.order
 
   let credits = 0
   let planName = ''

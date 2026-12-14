@@ -3,12 +3,13 @@ import { XCircle, ArrowLeft, RefreshCw } from 'lucide-react'
 import Link from 'next/link'
 
 interface Props {
-  searchParams: { order?: string }
+  searchParams: Promise<{ order?: string }>
 }
 
 export const metadata: Metadata = { title: 'Pago fallido' }
 
-export default function PagoFallidoPage({ searchParams: _searchParams }: Props) {
+export default async function PagoFallidoPage({ searchParams: _searchParams }: Props) {
+  await _searchParams
   return (
     <div className="min-h-screen bg-muted/50 flex items-center justify-center p-6">
       <div className="bg-card rounded-2xl border border-border p-10 max-w-md w-full text-center shadow-sm">

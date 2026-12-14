@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { TEST_EMAIL, TEST_PASSWORD, hasTestCredentials, MISSING_CREDENTIALS } from './helpers/auth';
+import { TEST_EMAIL, TEST_PASSWORD, hasTestCredentials } from './helpers/auth';
 
 const email = TEST_EMAIL;
 const password = TEST_PASSWORD;

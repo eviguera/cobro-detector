@@ -5,7 +5,8 @@
  * Si faltan credenciales, los tests que las requieran se skippean individualmente.
  */
 
-import { test as base, expect } from '@playwright/test';
+import { test as base } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 
 export type TestOptions = {
@@ -102,7 +103,7 @@ export async function registerTestUserViaApi(
  */
 export function authenticatedTest(
   title: string,
-  fn: (page: any) => Promise<void>,
+  fn: (page: Page) => Promise<void>,
 ) {
   return base(title, async ({ page }) => {
     const { email, password } = getTestCredentials();

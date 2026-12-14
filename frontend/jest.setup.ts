@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 jest.mock('react', () => {
   const actual = jest.requireActual('react')
   return {

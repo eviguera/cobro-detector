@@ -113,15 +113,16 @@ function StatusIcon({ status }: { status: string }) {
 }
 
 interface Props {
-  searchParams: { periodo?: string; q?: string; page?: string }
+  searchParams: Promise<{ periodo?: string; q?: string; page?: string }>
 }
 
 export const metadata: Metadata = { title: 'Historial de análisis' }
 
 export default async function HistorialPage({ searchParams }: Props) {
-  const periodo = searchParams.periodo ?? 'todas'
-  const q = (searchParams.q ?? '').trim()
-  const requestedPage = Number.parseInt(searchParams.page ?? '1', 10)
+  const sp = await searchParams
+  const periodo = sp.periodo ?? 'todas'
+  const q = (sp.q ?? '').trim()
+  const requestedPage = Number.parseInt(sp.page ?? '1', 10)
   const dateRange = getPeriodoDates(periodo)
 
   const supabase = await createClient()
