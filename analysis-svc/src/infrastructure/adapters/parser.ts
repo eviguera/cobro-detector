@@ -212,12 +212,15 @@ function parseCSVBuffer(buffer: ArrayBuffer): ParsedTransaction[] {
   // Primera pasada: generar todas las transacciones y construir el mapa ID original → ID generado
   const rows = lines.slice(1).map(line => parseCSVLine(line))
   const originalToGenerated: Record<string, string> = {}
+  const generatedIds: string[] = []
 
   rows.forEach((values, i) => {
+    const id = generateId(i)
+    generatedIds[i] = id
     if (idOriginalKey >= 0) {
       const originalId = (values[idOriginalKey] ?? '').trim()
       if (originalId) {
-        originalToGenerated[originalId] = generateId(i)
+        originalToGenerated[originalId] = id
       }
     }
   })
