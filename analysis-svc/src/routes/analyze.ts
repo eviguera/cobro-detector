@@ -16,7 +16,12 @@ const analyzeSchema = z.object({
 
 export async function analyzeRoutes(app: FastifyInstance) {
   app.get('/v1/analyses/:id', async (request, reply) => {
-    const { id } = request.params as { id: string }
+    const paramsSchema = z.object({ id: z.string().min(1) })
+    const parsedParams = paramsSchema.safeParse(request.params ?? {})
+    if (!parsedParams.success) {
+      return reply.status(400).send({ error: parsedParams.error.issues[0].message })
+    }
+    const { id } = parsedParams.data
 
     // HARDENED (2026-11): auth ANTES de tocar la DB (sin esto, un 404/403
     // filtraria la existencia de analisis de otros usuarios).
