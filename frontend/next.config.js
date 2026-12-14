@@ -119,9 +119,11 @@ const nextConfig = {
     const isProd = process.env.NODE_ENV === 'production'
     // En producción eliminamos 'unsafe-eval' y limitamos 'unsafe-inline' con nonce cuando sea posible.
     // Next.js requiere 'unsafe-inline' para hidratación de RSC; se mitiga con report-uri y HSTS.
+    // Las fuentes se sirven self-hosted vía next/font (app/layout.tsx), así que
+    // fonts.googleapis.com / fonts.gstatic.com NO aparecen en la política.
     const scriptSrc = isProd
-      ? ["script-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.posthog.com"]
-      : ["script-src 'self' 'unsafe-inline' 'unsafe-eval' https://fonts.googleapis.com https://*.posthog.com"]
+      ? ["script-src 'self' 'unsafe-inline' https://*.posthog.com"]
+      : ["script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.posthog.com"]
 
     return [
       {
@@ -144,10 +146,11 @@ const nextConfig = {
             value: [
               "default-src 'self'",
               ...scriptSrc,
-              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+              "style-src 'self' 'unsafe-inline'",
               `img-src ${imgSrc}`,
-              "font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com",
+              "font-src 'self'",
               `connect-src ${connectSrc}`,
+              "object-src 'none'",
               "frame-ancestors 'none'",
               "base-uri 'self'",
               "report-uri /api/csp-report",

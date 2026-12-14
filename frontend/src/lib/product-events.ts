@@ -7,8 +7,8 @@ import { capturePostHogEvent } from '@/lib/posthog'
  * Evento de producto best-effort.
  *
  * Se emite en dos destinos independientes:
- * - `events` en Supabase (vía la vista `product_events`), para el embudo
- *   interno y consultas por usuario.
+ * - `events` (tabla canónica del embudo; `product_events` es solo la vista de
+ *   compatibilidad), con RLS propia `events_insert_own`.
  * - PostHog (si `NEXT_PUBLIC_POSTHOG_KEY` está configurado), para analytics,
  *   session replay y feature flags.
  *
@@ -29,7 +29,10 @@ export async function trackEvent(
     } = await supabase.auth.getUser()
     if (!user) return
 
-    await supabase.from('product_events').insert({
+    // Insertar directo en `events` (tabla canónica) y no en la vista
+    // `product_events`: en entornos sin la migración 20261123000000 la vista
+    // no garantiza security_invoker y podría saltarse el RLS de la tabla.
+    await supabase.from('events').insert({
       user_id: user.id,
       event_type: eventType,
       metadata: metadata ?? null,

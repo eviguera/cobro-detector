@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { CheckCircle2, Flag, Loader2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
+import { anomalyFeedbackSchema } from '@/lib/validation/forms'
+import { firstErrorMessage } from '@/lib/validation/parse'
 import type { Finding, Severity } from '@/lib/analysis-insights'
 import { findingKey } from '@/lib/finding-key'
 
@@ -49,15 +51,27 @@ export function FindingFeedback({ analysisId, finding, severity }: FindingFeedba
         return
       }
 
+      // Validación cliente: motivo dentro del enum y comentario dentro del rango.
+      const parsed = anomalyFeedbackSchema.safeParse({
+        analysisId,
+        anomalyKey: findingKey(finding),
+        reason,
+        comment: comment.trim(),
+      })
+      if (!parsed.success) {
+        toast.error(firstErrorMessage(parsed.error))
+        return
+      }
+
       const { error } = await supabase.from('anomaly_feedback').upsert(
         {
           analysis_id: analysisId,
           user_id: user.id,
-          anomaly_key: findingKey(finding),
+          anomaly_key: parsed.data.anomalyKey,
           anomaly_type: finding.type,
           severity,
-          reason,
-          comment: comment.trim() || null,
+          reason: parsed.data.reason,
+          comment: parsed.data.comment || null,
         },
         { onConflict: 'user_id,analysis_id,anomaly_key' }
       )

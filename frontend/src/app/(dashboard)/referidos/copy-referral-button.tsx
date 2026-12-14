@@ -25,10 +25,10 @@ export function CopyReferralButton({ referralUrl }: CopyReferralButtonProps) {
     <button
       type="button"
       onClick={handleCopy}
-      className={`flex items-center gap-1.5 px-4 py-3 text-white rounded-xl text-sm font-medium transition-colors shadow-sm ${
+      className={`flex items-center gap-1.5 px-4 py-3 rounded-xl text-sm font-medium transition-colors shadow-sm ${
         copied
-          ? 'bg-emerald-600 hover:bg-emerald-700'
-          : 'bg-blue-600 hover:bg-blue-700'
+          ? 'bg-success-600 text-white hover:bg-success-700 dark:bg-success-500 dark:text-[#081f18] dark:hover:bg-success-600 dark:hover:text-[#081f18]'
+          : 'bg-primary text-primary-foreground hover:bg-primary/90'
       }`}
       aria-live="polite"
     >

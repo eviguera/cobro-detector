@@ -619,7 +619,7 @@ export default function AnalisisPage() {
                       ? 'text-muted-foreground'
                       : isActive
                         ? 'bg-accent font-medium text-accent-foreground'
-                        : 'text-muted-foreground/60'
+                        : 'text-muted-foreground'
                   }`}
                 >
                   <span
@@ -628,7 +628,7 @@ export default function AnalisisPage() {
                         ? 'bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-500'
                         : isActive
                           ? 'bg-primary/10 text-primary'
-                          : 'bg-secondary text-muted-foreground/60'
+                          : 'bg-secondary text-muted-foreground'
                     }`}
                   >
                     {isCompleted ? (

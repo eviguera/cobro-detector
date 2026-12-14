@@ -189,6 +189,11 @@
     font-family: var(--font-display);
     letter-spacing: -0.02em;
     font-weight: 400;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   .font-mono, .tabular-nums {
@@ -196,7 +201,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  ::placeholder { @apply text-muted-foreground/70; }
+  ::placeholder { @apply text-muted-foreground; }
 }
 
 /* ==========================================================================
@@ -226,7 +231,7 @@
 
   /* Etiqueta superior de sección: mono, mayúsculas, tracking amplio. */
   .eyebrow {
-    @apply font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground;
+    @apply font-mono text-2xs font-semibold uppercase tracking-[0.18em] text-muted-foreground;
   }
 
   .eyebrow-accent {
@@ -265,7 +270,7 @@
     border-radius: 0.25rem;
     padding: 0.2rem 0.55rem;
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: 0.6875rem;
     font-weight: 600;
     letter-spacing: 0.18em;
     text-transform: uppercase;
@@ -275,7 +280,7 @@
 
   .section-index {
     font-family: var(--font-mono);
-    font-size: 0.65rem;
+    font-size: 0.6875rem;
     font-weight: 600;
     letter-spacing: 0.18em;
     color: hsl(var(--muted-foreground));

@@ -30,7 +30,7 @@ export default async function ReferidosPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <Link href="/dashboard" className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+        <Link href="/dashboard" className="p-2 rounded-xl hover:bg-secondary transition-colors">
           <ArrowLeft className="w-5 h-5 text-muted-foreground" />
         </Link>
         <div>
@@ -40,38 +40,38 @@ export default async function ReferidosPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="bg-white dark:bg-gray-900/60 rounded-2xl border p-5">
-          <Users className="w-5 h-5 text-blue-500 mb-2" />
+        <div className="bg-card rounded-2xl border p-5">
+          <Users className="w-5 h-5 text-brand-600 dark:text-brand-300 mb-2" />
           <p className="text-2xl font-bold">{completedCount}</p>
           <p className="text-xs text-muted-foreground">Referidos completados</p>
         </div>
-        <div className="bg-white dark:bg-gray-900/60 rounded-2xl border p-5">
-          <Gift className="w-5 h-5 text-emerald-500 mb-2" />
+        <div className="bg-card rounded-2xl border p-5">
+          <Gift className="w-5 h-5 text-success-600 dark:text-success-500 mb-2" />
           <p className="text-2xl font-bold">{awardedCount}</p>
           <p className="text-xs text-muted-foreground">Créditos ganados</p>
         </div>
-        <div className="bg-white dark:bg-gray-900/60 rounded-2xl border p-5">
-          <Share2 className="w-5 h-5 text-purple-500 mb-2" />
+        <div className="bg-card rounded-2xl border p-5">
+          <Share2 className="w-5 h-5 text-primary mb-2" />
           <p className="text-2xl font-bold">+1</p>
           <p className="text-xs text-muted-foreground">Crédito por referido</p>
         </div>
       </div>
 
-      <div className="bg-white dark:bg-gray-900/60 rounded-2xl border p-6">
+      <div className="bg-card rounded-2xl border p-6">
         <h2 className="font-semibold text-foreground mb-2">Tu link de referido</h2>
         <p className="text-sm text-muted-foreground mb-4">
           Comparte este link. Cuando alguien se registre, ambos reciben 1 crédito gratis.
         </p>
 
         <div className="flex items-center gap-2">
-          <code className="flex-1 bg-gray-50 dark:bg-gray-800 rounded-xl px-4 py-3 text-sm font-mono text-foreground border border-gray-200 dark:border-gray-700 select-all">
+          <code className="flex-1 bg-secondary/60 rounded-xl px-4 py-3 text-sm font-mono text-foreground border border-input select-all">
             {referralUrl}
           </code>
           <CopyReferralButton referralUrl={referralUrl} />
         </div>
       </div>
 
-      <div className="bg-white dark:bg-gray-900/60 rounded-2xl border p-6">
+      <div className="bg-card rounded-2xl border p-6">
         <h2 className="font-semibold text-foreground mb-4">Historial de referidos</h2>
 
         {(referrals || []).length === 0 ? (
@@ -79,13 +79,15 @@ export default async function ReferidosPage() {
         ) : (
           <div className="space-y-2">
             {(referrals || []).map((r) => (
-              <div key={r.created_at} className="flex items-center justify-between text-sm p-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/50">
+              <div key={r.created_at} className="flex items-center justify-between text-sm p-2 rounded-lg hover:bg-secondary/60">
                 <div>
                   <p className="font-medium text-foreground">{r.referred_email || 'Email pendiente'}</p>
                   <p className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString('es-CL')}</p>
                 </div>
-                <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full ${
-                  r.status === 'completed' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-amber-100 text-amber-700'
+                <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full font-medium ${
+                  r.status === 'completed'
+                    ? 'bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-500'
+                    : 'bg-warning-50 text-warning-700 dark:bg-warning-500/10 dark:text-warning-500'
                 }`}>
                   {r.status === 'completed' ? <Check className="w-3 h-3" /> : null}
                   {r.status === 'completed' ? 'Completado' : 'Pendiente'}

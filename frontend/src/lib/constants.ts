@@ -14,25 +14,25 @@ export const BANKS: Record<string, string> = {
   corpbanca: 'CorpBanca',
 }
 
-// Severity levels
+// Severity levels — tokens semánticos (danger/warning/brand) del design system v2
 export const SEVERITY: Record<string, { label: string; color: string; badgeStyle: string; borderStyle: string }> = {
   high: {
     label: 'Alta prioridad',
-    color: 'bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/20 text-red-700 dark:text-red-400',
-    badgeStyle: 'background:#fef2f2;color:#dc2626;',
-    borderStyle: 'border-left-color:#dc2626;',
+    color: 'bg-danger-50 dark:bg-danger-500/10 border-danger-200 dark:border-danger-500/20 text-danger-700 dark:text-danger-500',
+    badgeStyle: 'background:var(--danger-50);color:var(--danger-600);',
+    borderStyle: 'border-left-color:var(--danger-500);',
   },
   medium: {
     label: 'Media prioridad',
-    color: 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20 text-amber-700 dark:text-amber-400',
-    badgeStyle: 'background:#fffbeb;color:#d97706;',
-    borderStyle: 'border-left-color:#d97706;',
+    color: 'bg-warning-50 dark:bg-warning-500/10 border-warning-200 dark:border-warning-500/20 text-warning-700 dark:text-warning-500',
+    badgeStyle: 'background:var(--warning-50);color:var(--warning-600);',
+    borderStyle: 'border-left-color:var(--warning-500);',
   },
   low: {
     label: 'Baja prioridad',
-    color: 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400',
-    badgeStyle: 'background:#f9fafb;color:#6b7280;',
-    borderStyle: 'border-left-color:#6b7280;',
+    color: 'bg-brand-50 dark:bg-brand-500/10 border-brand-200 dark:border-brand-500/20 text-brand-700 dark:text-brand-300',
+    badgeStyle: 'background:var(--brand-50);color:var(--brand-700);',
+    borderStyle: 'border-left-color:var(--brand-500);',
   },
 }
 
