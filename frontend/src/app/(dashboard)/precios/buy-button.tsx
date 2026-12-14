@@ -10,6 +10,7 @@ import { trackEvent } from '@/lib/product-events'
 import { isTrustedPaymentUrl } from '@/lib/payment-url'
 import { formatPrice, isPercentagePlan } from '@/lib/plans'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 
 interface BuyButtonProps {
   plan: Plan
@@ -64,16 +65,17 @@ export function BuyButton({ plan, variant = 'default' }: BuyButtonProps) {
   // Paleta unificada: azul para compra directa, esmeralda para el plan a éxito.
   const classes =
     variant === 'platino'
-      ? 'bg-success-600 text-white hover:bg-success-700 dark:bg-success-500 dark:text-[#081f18] dark:hover:bg-success-600 dark:hover:text-[#081f18] shadow-sm'
+      ? 'bg-success-600 text-white hover:bg-success-700 shadow-sm'
       : variant === 'highlighted'
-        ? 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm'
-        : 'border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300 dark:hover:bg-brand-500/20'
+        ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-sm'
+        : 'border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:border-blue-800/40 dark:bg-blue-950/30 dark:text-blue-300 dark:hover:bg-blue-900/40'
 
   return (
-    <button
+    <Button
       type="button"
       onClick={handleBuy}
       disabled={loading}
+      variant={variant === 'platino' ? 'success' : variant === 'highlighted' ? 'default' : 'ghost'}
       className={cn(
         'flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-medium transition-colors disabled:opacity-60',
         classes
@@ -96,6 +98,6 @@ export function BuyButton({ plan, variant = 'default' }: BuyButtonProps) {
           Comprar {plan.name} · {formatPrice(plan.price)}
         </>
       )}
-    </button>
+    </Button>
   )
 }

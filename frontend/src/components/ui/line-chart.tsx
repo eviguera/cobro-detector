@@ -2,7 +2,7 @@
 
 import * as React from "react"
 
-import { cn } from "@/lib/cn"
+import { cn } from "@/lib/utils"
 
 interface LineChartProps {
   data: Array<{ name: string; value: number }>
@@ -74,7 +74,7 @@ export function LineChart({
           {/* Gridlines */}
           <div className="absolute inset-0 flex flex-col justify-between" aria-hidden="true">
             {ticks.map((tick) => (
-              <div key={tick} className="border-t border-border/60 first:border-transparent" />
+              <div key={tick} className="border-t border-border first:border-transparent" />
             ))}
           </div>
 
@@ -109,7 +109,7 @@ export function LineChart({
             points.map((point, index) => (
               <span
                 key={`${point.name}-${index}`}
-                className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-[var(--point-color)] shadow-sm"
+                className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--point-color)] shadow-sm dark:border-gray-900"
                 style={
                   {
                     left: `${xAt(index)}%`,

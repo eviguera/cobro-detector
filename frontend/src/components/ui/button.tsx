@@ -30,11 +30,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             "bg-secondary text-secondary-foreground hover:bg-secondary/80",
           variant === "ghost" && "text-foreground hover:bg-secondary",
           variant === "subtle" && "bg-accent text-accent-foreground hover:bg-accent/70",
+          variant === "success" && "bg-success-600 text-white shadow-sm hover:bg-success-700",
+          variant === "warning" && "bg-warning-600 text-white shadow-sm hover:bg-warning-700",
           variant === "link" && "text-primary underline-offset-4 hover:underline",
-          size === "sm" && "h-9 min-h-[36px] px-3 text-[13px]",
-          size === "default" && "h-11 min-h-[44px] px-4",
-          size === "lg" && "h-12 min-h-[48px] px-6 text-[15px]",
-          size === "icon" && "h-11 w-11 min-h-[44px] min-w-[44px]",
+          size === "sm" && "h-9 px-3 text-[13px]",
+          size === "default" && "h-10 px-4",
+          size === "lg" && "h-12 px-6 text-[15px]",
+          size === "icon" && "h-10 w-10",
           className,
         )}
         {...props}

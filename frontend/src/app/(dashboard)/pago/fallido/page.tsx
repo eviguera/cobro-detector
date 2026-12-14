@@ -12,8 +12,8 @@ export default function PagoFallidoPage({ searchParams: _searchParams }: Props) 
   return (
     <div className="min-h-screen bg-muted/50 flex items-center justify-center p-6">
       <div className="bg-card rounded-2xl border border-border p-10 max-w-md w-full text-center shadow-sm">
-        <div className="w-16 h-16 bg-danger-100 rounded-full flex items-center justify-center mx-auto mb-6">
-          <XCircle className="w-8 h-8 text-danger-600 dark:text-danger-500" />
+        <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
+          <XCircle className="w-8 h-8 text-red-600" />
         </div>
         
         <h1 className="text-2xl font-bold text-foreground mb-3">Pago no procesado</h1>

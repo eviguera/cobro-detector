@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { LayoutDashboard, FileSearch, History, CreditCard, Menu } from 'lucide-react'
-import { cn } from '@/lib/cn'
+import { cn } from '@/lib/utils'
 
 const items = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Panel' },

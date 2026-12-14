@@ -63,7 +63,7 @@ export default function DeleteAnalysisButton({ id, fileName }: Props) {
           onClick={handleClick}
           disabled={loading}
           aria-label={`Confirmar eliminación de ${fileName}`}
-          className="inline-flex items-center gap-1 rounded-lg bg-danger-100 px-2 py-1 text-[10px] font-semibold text-danger-700 transition-colors hover:bg-danger-200 dark:bg-danger-500/15 dark:text-danger-500 dark:hover:bg-danger-500/25 disabled:opacity-60"
+          className="inline-flex items-center gap-1 rounded-lg bg-destructive/10 px-2 py-1 text-[10px] font-semibold text-destructive transition-colors hover:bg-destructive/20 disabled:opacity-60"
         >
           {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
           Eliminar
@@ -72,7 +72,7 @@ export default function DeleteAnalysisButton({ id, fileName }: Props) {
           type="button"
           onClick={handleCancel}
           aria-label="Cancelar eliminación"
-          className="rounded-lg px-1.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-muted-foreground"
+          className="rounded-lg px-1.5 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-muted-foreground"
         >
           Cancelar
         </button>
@@ -87,7 +87,7 @@ export default function DeleteAnalysisButton({ id, fileName }: Props) {
       disabled={loading}
       aria-label={`Eliminar análisis ${fileName}`}
       title="Eliminar análisis"
-      className="rounded-lg p-1.5 text-muted-foreground transition-all duration-200 hover:bg-danger-50 hover:text-danger-500 dark:hover:bg-danger-500/10 disabled:opacity-60"
+      className="rounded-lg p-1.5 text-muted-foreground transition-all duration-200 hover:bg-destructive/5 hover:text-destructive disabled:opacity-60"
     >
       {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
     </button>
