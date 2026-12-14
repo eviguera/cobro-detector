@@ -71,6 +71,24 @@ export function runAnalysis(
   })()
 }
 
+/**
+ * Re-ejecuta un análisis que quedó en `error` reutilizando el archivo cifrado
+ * que sigue en Storage. El backend lee `storage_path` y las llaves desde la
+ * fila (con service role), así que solo hace falta el id: no se vuelve a subir
+ * nada. El estado se sigue con `GET /v1/analyses/:id` (la página de detalle ya
+ * refresca sola).
+ */
+export async function rerunAnalysis(analysisId: string): Promise<void> {
+  await apiFetch<{ analysisId: string; status: string; message: string }>(
+    services.analysis.baseUrl,
+    '/v1/analyze',
+    {
+      method: 'POST',
+      body: JSON.stringify({ analysisId }),
+    },
+  )
+}
+
 function mapAnalysisToResponse(analysis: Analysis): AnalysisRunResponse {
   const awaitingPayment = analysis.status === 'awaiting_payment'
   return {

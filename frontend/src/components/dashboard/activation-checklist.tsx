@@ -6,12 +6,15 @@ interface ActivationChecklistProps {
   hasAnalyses: boolean
   hasFindings: boolean
   latestAnalysisId: string | null
+  hasDownloaded?: boolean
+  hasSentClaim?: boolean
 }
 
 export function ActivationChecklist({
   hasAnalyses,
   hasFindings,
   latestAnalysisId,
+  hasDownloaded = false,
 }: ActivationChecklistProps) {
   const steps = [
     {
@@ -33,7 +36,7 @@ export function ActivationChecklist({
     {
       label: 'Descarga la carta',
       hint: 'Lista para presentar al banco',
-      done: false,
+      done: hasDownloaded,
       href: latestAnalysisId ? `/historial/${latestAnalysisId}` : '/analisis',
       icon: Download,
       cta: 'Descargar',

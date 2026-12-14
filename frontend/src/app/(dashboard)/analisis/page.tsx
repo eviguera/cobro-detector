@@ -19,6 +19,7 @@ import {
   ScanLine,
   Building2,
   Clock3,
+  Lock,
 } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
@@ -26,6 +27,7 @@ import { formatCLP } from '@/lib/utils'
 import Link from 'next/link'
 
 import { SecurityBadge } from '@/components/security-badge'
+import BankDownloadGuide from '@/components/analysis/bank-download-guide'
 import { Card } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { createClient } from '@/lib/supabase/client'
@@ -401,6 +403,8 @@ export default function AnalisisPage() {
           </div>
         ) : null}
 
+        <BankDownloadGuide />
+
         <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
           <div>
             <div
@@ -666,6 +670,14 @@ export default function AnalisisPage() {
   if (result.awaitingPayment) {
     const recoverable = result.recoverableAmount ?? 0
     const pct = Math.round(recoverable * 0.2)
+    const awaitInsights = buildAnalysisInsights({
+      anomalies: result.anomalies,
+      totalTransactions: result.totalTransactions,
+      recoverableAmount: result.recoverableAmount,
+      bank: result.bank,
+      hasAiSummary: Boolean(result.summary),
+    })
+    const awaitTop = awaitInsights.findings.slice(0, 1)[0]
 
     return (
       <div className="animate-fade-in mx-auto max-w-lg pt-6 sm:pt-12">
@@ -681,6 +693,21 @@ export default function AnalisisPage() {
           </p>
         </div>
 
+        {awaitTop ? (
+          <div className="relative mt-6 overflow-hidden rounded-2xl border border-border bg-card p-5">
+            <div className="pointer-events-none select-none blur-sm">
+              <p className="text-[13px] font-medium text-foreground">{awaitTop.title}</p>
+              <p className="num mt-1 text-lg font-semibold text-foreground">{formatCLP(awaitTop.amount)}</p>
+            </div>
+            <div className="absolute inset-0 flex items-center justify-center bg-background/40">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                Desbloquear para ver
+              </span>
+            </div>
+          </div>
+        ) : null}
+
         <Card className="mt-6 p-6">
           <div className="flex items-baseline justify-between">
             <span className="text-sm font-medium text-muted-foreground">20% de lo recuperado</span>
@@ -693,7 +720,7 @@ export default function AnalisisPage() {
             onClick={() => router.push(`/historial/${result.analysisId}`)}
             className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-warning-500 text-sm font-semibold text-white transition-colors hover:bg-warning-600"
           >
-            Ir al reporte y pagar
+            Desbloquear reporte
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </Card>
@@ -757,6 +784,14 @@ export default function AnalisisPage() {
   })
   const topFindings = insights.findings.slice(0, 3)
 
+  const dupGroup = insights.groups.find((g) => g.type === 'duplicate_commission')
+  const instGroup = insights.groups.find((g) => g.type === 'installment_error')
+  const unknownGroup = insights.groups.find((g) => g.type === 'unknown_charge' || g.type === 'incorrect_charge' || g.type === 'duplicate_charge')
+
+  const veredictoSummary = hasFindings
+    ? `Tu banco te cobró ${formatCLP(insights.recoverable)} en cobros reclamables. Empieza por los ${insights.counts.high || insights.counts.total} de prioridad alta.`
+    : 'No encontramos cobros reclamables en esta cartola.'
+
   return (
     <div className="animate-fade-in mx-auto max-w-3xl space-y-6">
       <div>
@@ -767,6 +802,39 @@ export default function AnalisisPage() {
           {result.bank ? ` · ${result.bank}` : ''}
         </p>
       </div>
+
+      {/* Veredicto */}
+      <Card className="p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="eyebrow">Veredicto</p>
+            <p className="mt-2 text-sm font-medium leading-relaxed text-foreground">{veredictoSummary}</p>
+          </div>
+        </div>
+        <div className="mt-4">
+          <button
+            onClick={() => router.push(`/historial/${result.analysisId}`)}
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            {hasFindings ? 'Descargar carta de reclamo' : 'Ver detalle del análisis'}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        <ul className="mt-4 space-y-1.5 text-[12px] leading-snug text-muted-foreground">
+          <li className="flex items-start gap-2">
+            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500" aria-hidden="true" />
+            Comisiones duplicadas: {dupGroup ? `${dupGroup.count} por ${formatCLP(dupGroup.amount)}` : 'ninguna detectada'}
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-warning-500" aria-hidden="true" />
+            Cuotas: {instGroup ? `${instGroup.count} por ${formatCLP(instGroup.amount)}` : 'sin errores detectados'}
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground" aria-hidden="true" />
+            Cargos no reconocidos: {unknownGroup ? `${unknownGroup.count} por ${formatCLP(unknownGroup.amount)}` : 'ninguno detectado'}
+          </li>
+        </ul>
+      </Card>
 
       <section
         className={`relative overflow-hidden rounded-2xl border p-6 sm:p-7 ${

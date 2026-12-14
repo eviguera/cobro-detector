@@ -70,6 +70,12 @@ export interface Analysis {
   company_id: string | null
   created_at: string
   updated_at: string
+  /**
+   * Marca de retención: cuándo se borró el archivo cifrado de Storage. Si es
+   * null, el archivo puede seguir disponible y el análisis se puede reintentar
+   * sin volver a subirlo (`file_deleted_at` es legible por el dueño).
+   */
+  file_deleted_at?: string | null
 }
 
 export interface ApiKey {

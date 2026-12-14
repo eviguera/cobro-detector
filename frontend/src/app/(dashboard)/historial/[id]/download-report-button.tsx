@@ -17,6 +17,11 @@ interface Props {
   analysis: Analysis
   anomalies: DetectedAnomaly[]
   transactions: ParsedTransaction[]
+  /** Texto del botón (la barra fija de móvil dice "Descargar reporte"). */
+  label?: string
+  /** Oculta el selector de formato: en móvil solo se ofrece PDF. */
+  hideFormatSelect?: boolean
+  className?: string
 }
 
 function buildTransactionTable(anomaly: DetectedAnomaly, txMap: Map<string, ParsedTransaction>): string {
@@ -86,6 +91,9 @@ export default function DownloadReportButton({
   analysis: baseAnalysis,
   anomalies: allAnomalies,
   transactions,
+  label,
+  hideFormatSelect = false,
+  className,
 }: Props) {
   const selection = useReportSelection()
   const anomalies = allAnomalies.filter((anomaly) => selection.isSelected(anomalyKey(anomaly)))
@@ -307,21 +315,25 @@ ${cobroCards}
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor="report-format" className="sr-only">
-        Formato del reporte
-      </label>
-      <select
-        id="report-format"
-        value={format}
-        onChange={(event) => setFormat(event.target.value as 'pdf' | 'docx' | 'html')}
-        disabled={loading}
-        className="h-10 min-w-0 rounded-xl border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60"
-      >
-        <option value="pdf">PDF</option>
-        <option value="docx">Word (DOCX)</option>
-        <option value="html">HTML</option>
-      </select>
+    <div className={`flex flex-wrap items-center gap-2 ${className ?? ''}`}>
+      {hideFormatSelect ? null : (
+        <>
+          <label htmlFor="report-format" className="sr-only">
+            Formato del reporte
+          </label>
+          <select
+            id="report-format"
+            value={format}
+            onChange={(event) => setFormat(event.target.value as 'pdf' | 'docx' | 'html')}
+            disabled={loading}
+            className="h-10 min-w-0 rounded-xl border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60"
+          >
+            <option value="pdf">PDF</option>
+            <option value="docx">Word (DOCX)</option>
+            <option value="html">HTML</option>
+          </select>
+        </>
+      )}
       <Button
         onClick={handleDownload}
         disabled={loading || anomalies.length === 0}
@@ -329,7 +341,7 @@ ${cobroCards}
         size="default"
       >
         {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileDown className="h-4 w-4" aria-hidden="true" />}
-        Descargar carta ({anomalies.length})
+        {label ?? 'Descargar carta'} ({anomalies.length})
       </Button>
     </div>
   )

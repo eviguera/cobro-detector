@@ -28,7 +28,7 @@ export function PageHeader({ eyebrow, title, description, actions, className }: 
             <span className="eyebrow-accent">{eyebrow}</span>
           </div>
         ) : null}
-        <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-foreground sm:text-[2rem]">
+        <h1 className="font-display text-[1.75rem] font-normal leading-tight tracking-tight text-foreground sm:text-[2rem]">
           {title}
         </h1>
         {description ? (

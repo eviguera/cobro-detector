@@ -11,7 +11,7 @@ import {
   getPlanPriceLabel,
   isPercentagePlan,
 } from '@/lib/plans'
-import { cn } from '@/lib/cn'
+import { cn } from '@/lib/utils'
 import { BuyButton } from './buy-button'
 import { PlatinoCalculator } from './platino-calculator'
 import { Card } from '@/components/ui/card'

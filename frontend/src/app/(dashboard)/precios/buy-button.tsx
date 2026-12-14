@@ -9,7 +9,7 @@ import { createPaymentPreference } from '@/infrastructure/http/payment-api'
 import { trackEvent } from '@/lib/product-events'
 import { isTrustedPaymentUrl } from '@/lib/payment-url'
 import { formatPrice, isPercentagePlan } from '@/lib/plans'
-import { cn } from '@/lib/cn'
+import { cn } from '@/lib/utils'
 
 interface BuyButtonProps {
   plan: Plan

@@ -41,7 +41,7 @@ export default async function DashboardPage() {
   } = await supabase.auth.getUser()
   if (!user) redirect("/login")
 
-  const [recentResult, statsResult, creditsResult, profileResult] = await Promise.all([
+  const [recentResult, statsResult, creditsResult, profileResult, claimResult, downloadResult] = await Promise.all([
     supabase
       .from("analyses")
       .select("*")
@@ -56,6 +56,16 @@ export default async function DashboardPage() {
       .limit(365),
     supabase.from("credits").select("*").eq("user_id", user.id).single(),
     supabase.from("profiles").select("full_name").eq("id", user.id).single(),
+    supabase
+      .from("claim_tracking")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .in("status", ["sent", "responded", "escalated"]),
+    supabase
+      .from("events")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .eq("event_type", "report_downloaded"),
   ])
 
   const recentAnalyses = (recentResult.data as Analysis[] | null) ?? []
@@ -65,6 +75,8 @@ export default async function DashboardPage() {
     >) ?? []
   const credits = creditsResult.data as Credits | null
   const profile = profileResult.data as Pick<Profile, "full_name"> | null
+  const hasSentClaim = (claimResult.count ?? 0) > 0
+  const hasDownloaded = (downloadResult.count ?? 0) > 0
 
   const metrics = buildAnalysisMetrics(allAnalyses)
   const validAnalyses = filterValidAnalyses(allAnalyses)
@@ -235,6 +247,8 @@ export default async function DashboardPage() {
             hasAnalyses={metrics.analyses > 0}
             hasFindings={completedWithAnomalies > 0}
             latestAnalysisId={latestWithFindings?.id ?? recentAnalyses[0]?.id ?? null}
+            hasDownloaded={hasDownloaded}
+            hasSentClaim={hasSentClaim}
           />
 
           <div className="mt-5 flex flex-col gap-2">

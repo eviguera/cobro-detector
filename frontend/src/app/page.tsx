@@ -138,7 +138,7 @@ export default function LandingPage() {
             </Link>
             <Link
               href="/login?mode=signup"
-              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90"
             >
               Comenzar
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -173,7 +173,7 @@ export default function LandingPage() {
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <Link
                   href="/login?mode=signup"
-                  className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90"
                 >
                   Analizar mi estado de cuenta
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -240,7 +240,7 @@ export default function LandingPage() {
                     ].map((item) => (
                       <div key={item.label} className="rounded-xl bg-surface-muted px-2 py-2.5">
                         <p className="text-2xs text-muted-foreground">{item.label}</p>
-                        <p className={`mt-0.5 font-display text-sm font-semibold tabular-nums ${item.tone}`}>
+                        <p className={`mt-0.5 font-display text-sm font-normal tabular-nums ${item.tone}`}>
                           {item.value}
                         </p>
                       </div>
@@ -313,7 +313,7 @@ export default function LandingPage() {
         <section id="como-funciona" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20 sm:px-6">
           <div className="max-w-2xl">
             <p className="section-index">01 / Cómo funciona</p>
-            <h2 className="mt-3 font-display text-4xl tracking-tight sm:text-5xl">De la cartola al reclamo en tres pasos</h2>
+            <h2 className="mt-3 text-balance font-display text-4xl tracking-tight sm:text-5xl">De la cartola al reclamo en tres pasos</h2>
             <p className="mt-3 text-muted-foreground">
               Sin planillas, sin revisar 300 movimientos a mano y sin adivinar qué cobro es incorrecto.
             </p>
@@ -341,7 +341,7 @@ export default function LandingPage() {
             <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
               <div>
                 <p className="section-index">02 / Qué detectamos</p>
-                <h2 className="mt-3 font-display text-4xl tracking-tight sm:text-5xl">
+                <h2 className="mt-3 text-balance font-display text-4xl tracking-tight sm:text-5xl">
                   Los errores que más plata te cuestan
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
@@ -429,7 +429,7 @@ export default function LandingPage() {
         <section id="precios" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20 sm:px-6">
           <div className="max-w-2xl">
             <p className="section-index">03 / Precios</p>
-            <h2 className="mt-3 font-display text-4xl tracking-tight sm:text-5xl">Pago por análisis, sin suscripción</h2>
+            <h2 className="mt-3 text-balance font-display text-4xl tracking-tight sm:text-5xl">Pago por análisis, sin suscripción</h2>
             <p className="mt-3 text-muted-foreground">Los créditos no vencen. Elige según cuántas cartolas revises.</p>
           </div>
 
@@ -438,7 +438,7 @@ export default function LandingPage() {
             renderAction={(plan) => (
               <Link
                 href="/login?mode=signup"
-                className={`inline-flex w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
+                className={`inline-flex min-h-[44px] w-full items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 ${
                   plan.highlighted
                     ? 'bg-primary text-primary-foreground hover:bg-primary/90'
                     : 'border border-border bg-surface-muted text-foreground hover:bg-muted'
@@ -477,7 +477,7 @@ export default function LandingPage() {
                     )}
                   </div>
 
-                  <p className="mt-3 font-display text-2xl font-semibold tracking-tight">
+                  <p className="mt-3 font-display text-2xl font-normal tracking-tight">
                     {getPlanPriceLabel(plan)}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">{getPlanPriceDescription(plan)}</p>
@@ -493,7 +493,7 @@ export default function LandingPage() {
 
                   <Link
                     href="/login?mode=signup"
-                    className={`mt-6 inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
+                    className={`mt-6 inline-flex min-h-[44px] items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 ${
                       plan.highlighted
                         ? 'bg-primary text-primary-foreground hover:bg-primary/90'
                         : 'border border-border bg-surface-muted text-foreground hover:bg-muted'
@@ -516,7 +516,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-3xl px-5 sm:px-6">
             <div className="max-w-2xl">
               <p className="section-index">04 / Preguntas frecuentes</p>
-              <h2 className="mt-3 font-display text-4xl tracking-tight">Lo que suelen preguntarnos</h2>
+              <h2 className="mt-3 text-balance font-display text-4xl tracking-tight">Lo que suelen preguntarnos</h2>
             </div>
 
             <div className="mt-8 space-y-3">
@@ -544,7 +544,7 @@ export default function LandingPage() {
           <div className="relative overflow-hidden rounded-lg border border-foreground/15 bg-foreground px-6 py-14 text-center text-background sm:px-12">
             <div className="pointer-events-none absolute inset-0 grid-backdrop opacity-40" aria-hidden="true" />
             <div className="relative">
-              <h2 className="mx-auto max-w-2xl font-display text-4xl tracking-tight sm:text-5xl">
+              <h2 className="mx-auto max-w-2xl text-balance font-display text-4xl tracking-tight sm:text-5xl">
                 Descubre en 3 minutos si te están cobrando de más
               </h2>
               <p className="mx-auto mt-3 max-w-lg text-sm text-background/65 sm:text-base">
@@ -552,7 +552,7 @@ export default function LandingPage() {
               </p>
               <Link
                 href="/login?mode=signup"
-                className="mt-7 inline-flex items-center gap-2 rounded-md bg-background px-6 py-3.5 text-sm font-semibold text-foreground transition-all duration-200 hover:-translate-y-0.5"
+                className="mt-7 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-background px-6 py-3.5 text-sm font-semibold text-foreground transition-all duration-200 hover:-translate-y-0.5"
               >
                 Empezar ahora
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
