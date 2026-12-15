@@ -16,7 +16,6 @@ vi.mock('../infrastructure/supabase-api-key-repository.js', () => ({
   SupabaseApiKeyRepository: vi.fn(function () {
     return {
       findPageByUserId: mocks.findPageByUserId,
-      findByUserId: vi.fn(),
       verifyKey: vi.fn(),
     }
   }),

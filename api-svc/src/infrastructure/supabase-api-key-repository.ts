@@ -22,17 +22,6 @@ export class SupabaseApiKeyRepository implements ApiKeyRepository {
     }
   }
 
-  async findByUserId(userId: string): Promise<ApiKey[]> {
-    const { data, error } = await this.supabase
-      .from('api_keys')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-
-    if (error) return []
-    return data as unknown as ApiKey[]
-  }
-
   async findPageByUserId(userId: string, params: ApiKeyPageParams): Promise<ApiKeyPage> {
     const { limit, offset } = params
     const { data, error, count } = await this.supabase

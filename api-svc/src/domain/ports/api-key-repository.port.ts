@@ -20,7 +20,6 @@ export interface ApiKeyPage {
 
 export interface ApiKeyRepository {
   verifyKey(keyText: string): Promise<VerifyKeyResult>
-  findByUserId(userId: string): Promise<ApiKey[]>
   findPageByUserId(userId: string, params: ApiKeyPageParams): Promise<ApiKeyPage>
   create(data: { user_id: string; name: string; key_hash: string; key_prefix: string; permissions: string[]; expires_at?: string | null }): Promise<ApiKey>
   deactivate(id: string): Promise<void>
