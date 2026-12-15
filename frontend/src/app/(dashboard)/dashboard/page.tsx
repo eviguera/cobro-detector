@@ -24,6 +24,7 @@ import { ActivityChart, RecoveryChart } from "@/components/dashboard-charts"
 import { ActivationChecklist } from "@/components/dashboard/activation-checklist"
 import { StatCard } from "@/components/ui/stat-card"
 import { Card } from "@/components/ui/card"
+import { EmptyState } from "@/components/ui/empty-state"
 import { PageHeader } from "@/components/ui/page-header"
 
 const MONTH_NAMES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
@@ -384,22 +385,20 @@ export default async function DashboardPage() {
         <DashboardClient
           analyses={recentAnalyses}
           emptyState={
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-14 text-center">
-              <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-secondary/60 text-muted-foreground">
-                <FileSearch className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <h3 className="font-display text-base font-semibold text-foreground">Aún no tienes análisis</h3>
-              <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">
-                Sube tu primera cartola y descubre si tu banco te está cobrando de más.
-              </p>
-              <Link
-                href="/analisis"
-                className="mt-6 inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-[13px] font-semibold text-primary-foreground"
-              >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                Nuevo análisis
-              </Link>
-            </div>
+            <EmptyState
+              icon={<FileSearch className="h-5 w-5" aria-hidden="true" />}
+              title="Aún no tienes análisis"
+              description="Sube tu primera cartola y descubre si tu banco te está cobrando de más."
+              action={
+                <Link
+                  href="/analisis"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-[13px] font-semibold text-primary-foreground"
+                >
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  Nuevo análisis
+                </Link>
+              }
+            />
           }
         />
       </section>

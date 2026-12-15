@@ -17,6 +17,7 @@ import { formatCLP, formatDate } from '@/lib/utils'
 import { filterValidAnalyses, sumAnomalies, sumRecoverable } from '@/lib/analysis-metrics'
 import type { Analysis } from '@/domain'
 import { PageHeader } from '@/components/ui/page-header'
+import { EmptyState } from '@/components/ui/empty-state'
 import { RetryAnalysisButton } from '@/components/analysis/retry-analysis-button'
 import FilterBar from './filter-bar'
 import DeleteAnalysisButton from './delete-button'
@@ -245,38 +246,38 @@ export default async function HistorialPage({ searchParams }: Props) {
       ) : null}
 
       {analyses.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-16 text-center">
-          <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-secondary/60 text-muted-foreground">
-            <FileSearch className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <h2 className="font-display text-base font-semibold text-foreground">
-            {q
+        <EmptyState
+          icon={<FileSearch className="h-5 w-5" aria-hidden="true" />}
+          title={
+            q
               ? 'Sin resultados para tu búsqueda'
               : periodo !== 'todas'
                 ? 'Sin cartolas en este período'
-                : 'Aún no has analizado ninguna cartola'}
-          </h2>
-          <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">
-            {q
+                : 'Aún no has analizado ninguna cartola'
+          }
+          description={
+            q
               ? `No encontramos cartolas que coincidan con «${q}». Revisa el nombre del archivo o quita el filtro.`
               : periodo !== 'todas'
                 ? 'Prueba con otro período o quita el filtro.'
-                : 'Sube tu primera cartola y en menos de 3 minutos sabrás si tu banco te cobró de más.'}
-          </p>
-          <Link
-            href={q || periodo !== 'todas' ? '/historial' : '/analisis'}
-            className="mt-6 inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-[13px] font-semibold text-primary-foreground"
-          >
-            {q || periodo !== 'todas' ? (
-              'Ver todas las cartolas'
-            ) : (
-              <>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Subir mi primera cartola
-              </>
-            )}
-          </Link>
-        </div>
+                : 'Sube tu primera cartola y en menos de 3 minutos sabrás si tu banco te cobró de más.'
+          }
+          action={
+            <Link
+              href={q || periodo !== 'todas' ? '/historial' : '/analisis'}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-[13px] font-semibold text-primary-foreground"
+            >
+              {q || periodo !== 'todas' ? (
+                'Ver todas las cartolas'
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Subir mi primera cartola
+                </>
+              )}
+            </Link>
+          }
+        />
       ) : (
         <div className="overflow-hidden rounded-2xl border border-border bg-card">
           <div className="hidden border-b border-border bg-secondary/40 px-5 py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_80px_80px_110px_100px_minmax(40px,auto)] sm:gap-4">
