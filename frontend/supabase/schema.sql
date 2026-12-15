@@ -685,7 +685,8 @@ REVOKE ALL ON SCHEMA internal FROM PUBLIC;
 GRANT USAGE ON SCHEMA internal TO authenticated;
 
 -- Wrappers públicos
-GRANT EXECUTE ON FUNCTION public.verify_api_key(TEXT) TO anon, authenticated;
+-- verify_api_key solo service_role (revocado a anon/authenticated en 20261214).
+GRANT EXECUTE ON FUNCTION public.verify_api_key(TEXT) TO service_role;
 GRANT EXECUTE ON FUNCTION public.consume_credit(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_access_company(UUID) TO authenticated;
 
@@ -1696,8 +1697,8 @@ BEGIN
 END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.verify_api_key(TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.verify_api_key(TEXT) TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION public.verify_api_key(TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.verify_api_key(TEXT) TO service_role;
 
 -- internal.consume_credit
 CREATE OR REPLACE FUNCTION internal.consume_credit(p_user_id UUID, p_company_id UUID DEFAULT NULL)
@@ -2051,5 +2052,59 @@ BEGIN
 EXCEPTION WHEN OTHERS THEN
   NULL;
 END $$;
+
+-- =============================================
+-- Hardening P0 restante (2026-12-14)
+-- =============================================
+
+-- Revocar TRUNCATE/TRIGGER/REFERENCES en todas las tablas public.
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('REVOKE TRUNCATE, TRIGGER, REFERENCES ON TABLE %I.%I FROM anon, authenticated, PUBLIC', r.schemaname, r.tablename);
+  END LOOP;
+END $$;
+
+-- RLS en todas las tablas public.
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY', r.schemaname, r.tablename);
+  END LOOP;
+END $$;
+
+-- Retención append-only.
+CREATE OR REPLACE FUNCTION public.cleanup_append_only_tables(p_retention_days INTEGER DEFAULT 90)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_cutoff TIMESTAMPTZ := pg_catalog.now() - (p_retention_days || ' days')::INTERVAL;
+  v_api_logs BIGINT := 0; v_events BIGINT := 0; v_payment_events BIGINT := 0; v_raw_data BIGINT := 0;
+BEGIN
+  IF to_regclass('public.api_logs') IS NOT NULL THEN
+    DELETE FROM public.api_logs WHERE created_at < v_cutoff; GET DIAGNOSTICS v_api_logs = ROW_COUNT;
+  END IF;
+  IF to_regclass('public.events') IS NOT NULL THEN
+    DELETE FROM public.events WHERE created_at < v_cutoff; GET DIAGNOSTICS v_events = ROW_COUNT;
+  END IF;
+  IF to_regclass('public.payment_events') IS NOT NULL THEN
+    DELETE FROM public.payment_events WHERE created_at < v_cutoff; GET DIAGNOSTICS v_payment_events = ROW_COUNT;
+  END IF;
+  IF to_regclass('public.analyses') IS NOT NULL THEN
+    UPDATE public.analyses SET raw_data = NULL WHERE created_at < v_cutoff AND raw_data IS NOT NULL;
+    GET DIAGNOSTICS v_raw_data = ROW_COUNT;
+  END IF;
+  RETURN pg_catalog.jsonb_build_object('api_logs', v_api_logs, 'events', v_events, 'payment_events', v_payment_events, 'raw_data_nulled', v_raw_data, 'cutoff', v_cutoff);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.cleanup_append_only_tables(INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cleanup_append_only_tables(INTEGER) TO service_role;
 
 COMMIT;
