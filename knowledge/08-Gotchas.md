@@ -2,7 +2,7 @@
 
 ## Errores conocidos (no repetir)
 1. **parser.ts exceljs**: `import('exceljs')` en ESM expone `Workbook` en `.default`; toda lectura `.xlsx` falla en producción. Fix pendiente.
-2. **Next.js 14.2.35** tiene vuln CRITICAL; solo se corrige en 16.3+ (migración mayor, pendiente de decisión).
+2. **Next.js actualizado a 16.5.1** (PR frontend plan F1). Vuln CRITICAL de 14.2.35 resuelta. Mantener en 16.x.
 3. **@sentry/nextjs**: NO está en package.json. next.config.js lo requiere condicionalmente. No agregar configs de Sentry sin la dep (causa TS2307).
 4. **Drift docs↔código**: endémico. Siempre verificar contra SQL/config ejecutable.
 5. **product_events view**: `security_invoker=true` desde `20261123000000`. Si no aplicada, salta RLS de `events`. Usar `events` como tabla canónica.
