@@ -5,6 +5,13 @@ import rateLimit from '@fastify/rate-limit'
 import * as Sentry from '@sentry/node'
 import { healthRoutes } from './routes/health.js'
 import { authRoutes } from './routes/auth.js'
+import { genReqId } from './infrastructure/http/request-id.js'
+import { registerErrorHandling } from './infrastructure/http/error-handler.js'
+import { buildLoggerOptions, registerResponseLogging } from './infrastructure/http/logger.js'
+import { registerSecurityHeaders } from './infrastructure/http/security-headers.js'
+import { BODY_LIMIT_BYTES } from './infrastructure/http/limits.js'
+import { ProcessMetrics, registerProcessMetrics } from './infrastructure/http/metrics.js'
+import { metricsRoutes } from './infrastructure/http/metrics-route.js'
 
 function validateStartupEnv(): void {
   const isProd = process.env.NODE_ENV === 'production'
@@ -46,8 +53,16 @@ if (process.env.SENTRY_DSN) {
   })
 }
 
-const app = Fastify({ logger: true })
-
+const app = Fastify({
+  logger: buildLoggerOptions('api-svc'),
+  bodyLimit: BODY_LIMIT_BYTES,
+  genReqId,
+})
+const metrics = new ProcessMetrics()
+registerErrorHandling(app, { service: 'api-svc' })
+registerResponseLogging(app)
+registerProcessMetrics(app, metrics)
+registerSecurityHeaders(app)
 // HARDENED (2026-11): CORS estricto + rate limit.
 // En producción se define CORS_ORIGINS con el dominio de la app.
 const defaultOrigins = ['http://localhost:3000', 'http://127.0.0.1:3000']
@@ -60,7 +75,7 @@ const origins = allowedOrigins.length > 0 ? allowedOrigins : defaultOrigins
 await app.register(cors, {
   origin: origins,
   methods: ['GET', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
 })
 
 await app.register(rateLimit, {
@@ -71,6 +86,7 @@ await app.register(rateLimit, {
 
 await app.register(healthRoutes)
 await app.register(authRoutes)
+await app.register(metricsRoutes, { service: 'api-svc', version: '1.0.0', metrics })
 
 // En Vercel (serverless) este handler es el entrypoint de la función:
 // nunca se llama a `listen()` (no hay puerto real y Fastify falla al

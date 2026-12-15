@@ -17,7 +17,9 @@ function getRepo() {
 }
 
 export async function authRoutes(app: FastifyInstance) {
-  app.post('/v1/verify', async (request, reply) => {
+  app.post('/v1/verify', {
+    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+  }, async (request, reply) => {
     const schema = z.object({
       apiKey: z.string().min(1),
     })
@@ -60,8 +62,8 @@ export async function authRoutes(app: FastifyInstance) {
     const { limit, offset } = parsedQuery.data
 
     try {
-      const keys = await getRepo().findByUserId(userId)
-      const page = keys.slice(offset, offset + limit).map(k => ({
+      const { items, total } = await getRepo().findPageByUserId(userId, { limit, offset })
+      const page = items.map(k => ({
         id: k.id,
         name: k.name,
         key_prefix: k.key_prefix,
@@ -70,11 +72,11 @@ export async function authRoutes(app: FastifyInstance) {
         expires_at: k.expires_at,
         created_at: k.created_at,
       }))
-      reply.header('X-Total-Count', String(keys.length))
+      reply.header('X-Total-Count', String(total))
       return reply.send(page)
     } catch (err) {
-      request.log.error(err, 'failed to list api keys')
-      return reply.status(500).send({ error: 'Internal Server Error' })
+      request.log.error({ err, requestId: request.id }, 'failed to list api keys')
+      return reply.status(500).send({ error: 'Internal Server Error', requestId: request.id })
     }
   })
 }

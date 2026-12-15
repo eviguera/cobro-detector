@@ -28,7 +28,10 @@ const eventSchema = z.object({
 })
 
 export async function notificationRoutes(app: FastifyInstance) {
-  app.post('/v1/send-analysis-notification', { preHandler: [requireAuth] }, async (request, reply) => {
+  app.post('/v1/send-analysis-notification', {
+    preHandler: [requireAuth],
+    config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+  }, async (request, reply) => {
     try {
       const parsed = notificationSchema.safeParse(request.body)
       if (!parsed.success) {

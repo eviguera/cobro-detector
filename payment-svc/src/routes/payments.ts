@@ -40,7 +40,10 @@ const unlockSchema = z.object({
 })
 
 export async function paymentRoutes(app: FastifyInstance) {
-  app.post('/v1/preferences', { preHandler: [requireAuth] }, async (request, reply) => {
+  app.post('/v1/preferences', {
+    preHandler: [requireAuth],
+    config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+  }, async (request, reply) => {
     const parsed = preferenceSchema.safeParse(request.body)
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.issues[0].message })
@@ -66,7 +69,11 @@ export async function paymentRoutes(app: FastifyInstance) {
     }
   })
 
-  app.post('/v1/webhook', async (request, reply) => {
+  app.post('/v1/webhook', {
+    // Límite alto a propósito: MercadoPago reintenta y puede ráfagas de
+    // notificaciones; no queremos romper reintentos legítimos.
+    config: { rateLimit: { max: 300, timeWindow: '1 minute' } },
+  }, async (request, reply) => {
     const rawBody = typeof request.body === 'string' ? request.body : JSON.stringify(request.body)
     const signature = (request.headers['x-signature'] as string) ?? null
     // HARDENED (2026-11): MP envía el request-id como HEADER, no en el body.
@@ -85,7 +92,10 @@ export async function paymentRoutes(app: FastifyInstance) {
     }
   })
 
-  app.post('/v1/unlock', { preHandler: [requireAuth] }, async (request, reply) => {
+  app.post('/v1/unlock', {
+    preHandler: [requireAuth],
+    config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+  }, async (request, reply) => {
     const parsed = unlockSchema.safeParse(request.body)
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.issues[0].message })
