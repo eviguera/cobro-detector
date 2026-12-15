@@ -17,7 +17,9 @@ function getRepo() {
 }
 
 export async function authRoutes(app: FastifyInstance) {
-  app.post('/v1/verify', async (request, reply) => {
+  app.post('/v1/verify', {
+    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+  }, async (request, reply) => {
     const schema = z.object({
       apiKey: z.string().min(1),
     })

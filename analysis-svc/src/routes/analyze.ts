@@ -44,7 +44,10 @@ export async function analyzeRoutes(app: FastifyInstance) {
     return reply.send(data)
   })
 
-  app.post('/v1/analyze', { preHandler: [requireAuth] }, async (request, reply) => {
+  app.post('/v1/analyze', {
+    preHandler: [requireAuth],
+    config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+  }, async (request, reply) => {
     const parsed = analyzeSchema.safeParse(request.body)
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.issues[0].message })

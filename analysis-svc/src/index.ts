@@ -7,6 +7,8 @@ import { analyzeRoutes } from './routes/analyze.js'
 import { genReqId } from './infrastructure/http/request-id.js'
 import { registerErrorHandling } from './infrastructure/http/error-handler.js'
 import { buildLoggerOptions, registerResponseLogging } from './infrastructure/http/logger.js'
+import { registerSecurityHeaders } from './infrastructure/http/security-headers.js'
+import { BODY_LIMIT_BYTES } from './infrastructure/http/limits.js'
 
 function validateStartupEnv(): void {
   const isProd = process.env.NODE_ENV === 'production'
@@ -53,11 +55,12 @@ if (process.env.SENTRY_DSN) {
 
 const server = Fastify({
   logger: buildLoggerOptions('analysis-svc'),
+  bodyLimit: BODY_LIMIT_BYTES,
   genReqId,
 })
 registerErrorHandling(server, { service: 'analysis-svc' })
 registerResponseLogging(server)
-
+registerSecurityHeaders(server)
 // HARDENED (2026-11-13): rate limit, como en el resto de los servicios.
 // /v1/analyze dispara trabajo caro (descarga + descifrado + parseo), así que
 // no puede quedar sin límite global.
@@ -79,7 +82,7 @@ const origins = allowedOrigins.length > 0 ? allowedOrigins : defaultOrigins
 await server.register(cors, {
   origin: origins,
   methods: ['GET', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
 })
 
 // NOTA (2026-11-13): el worker de la cola ya NO vive en este proceso. Corre
