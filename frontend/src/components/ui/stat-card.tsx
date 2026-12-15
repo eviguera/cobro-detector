@@ -2,6 +2,7 @@
 
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react"
 
+import { memo } from 'react'
 import { cn } from "@/lib/utils"
 
 interface StatCardProps {
@@ -32,7 +33,7 @@ const accentClasses = {
  * Métrica compacta estilo ledger: etiqueta mono, cifra grande, contexto
  * debajo y tendencia alineada a la derecha. Sin barras de gradiente.
  */
-export function StatCard({
+export const StatCard = memo(function StatCard({
   title,
   value,
   subTitle,
@@ -99,6 +100,6 @@ export function StatCard({
       {footer ? <div className="mt-4 border-t border-border/80 pt-3">{footer}</div> : null}
     </div>
   )
-}
+})
 
 StatCard.displayName = "StatCard"
