@@ -6,6 +6,7 @@ import { healthRoutes } from './routes/health.js'
 import { analyzeRoutes } from './routes/analyze.js'
 import { genReqId } from './infrastructure/http/request-id.js'
 import { registerErrorHandling } from './infrastructure/http/error-handler.js'
+import { buildLoggerOptions, registerResponseLogging } from './infrastructure/http/logger.js'
 
 function validateStartupEnv(): void {
   const isProd = process.env.NODE_ENV === 'production'
@@ -50,8 +51,12 @@ if (process.env.SENTRY_DSN) {
   })
 }
 
-const server = Fastify({ logger: true, genReqId })
+const server = Fastify({
+  logger: buildLoggerOptions('analysis-svc'),
+  genReqId,
+})
 registerErrorHandling(server, { service: 'analysis-svc' })
+registerResponseLogging(server)
 
 // HARDENED (2026-11-13): rate limit, como en el resto de los servicios.
 // /v1/analyze dispara trabajo caro (descarga + descifrado + parseo), así que

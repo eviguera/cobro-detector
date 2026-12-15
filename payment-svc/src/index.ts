@@ -6,6 +6,7 @@ import { paymentRoutes } from './routes/payments.js'
 import { healthRoutes } from './routes/health.js'
 import { genReqId } from './infrastructure/http/request-id.js'
 import { registerErrorHandling } from './infrastructure/http/error-handler.js'
+import { buildLoggerOptions, registerResponseLogging } from './infrastructure/http/logger.js'
 
 function validateStartupEnv(): void {
   const isProd = process.env.NODE_ENV === 'production'
@@ -45,8 +46,12 @@ if (process.env.SENTRY_DSN) {
   })
 }
 
-const server = Fastify({ logger: true, genReqId })
+const server = Fastify({
+  logger: buildLoggerOptions('payment-svc'),
+  genReqId,
+})
 registerErrorHandling(server, { service: 'payment-svc' })
+registerResponseLogging(server)
 
 // HARDENED (2026-11): CORS estricto + rate limit.
 // En producción se define CORS_ORIGINS con el dominio de la app.
