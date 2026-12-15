@@ -241,7 +241,7 @@ function parseCSVBuffer(buffer: ArrayBuffer): ParsedTransaction[] {
       }
 
       const tx: ParsedTransaction = {
-        id: generateId(i),
+        id: generatedIds[i] ?? generateId(i),
         date: parseDate(rawDate.trim()),
         description: sanitizeDescription(rawDesc.trim()),
         amount,
