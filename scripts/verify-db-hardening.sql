@@ -68,4 +68,26 @@ BEGIN
     RAISE EXCEPTION 'FALTA: payment_events sin FKs a orders/analyses';
   END IF;
   RAISE NOTICE 'OK FKs de payment_events';
+
+  -- 8) TRUNCATE no debe estar otorgado a anon/authenticated en analyses.
+  IF has_table_privilege('anon', 'public.analyses', 'TRUNCATE')
+     OR has_table_privilege('authenticated', 'public.analyses', 'TRUNCATE') THEN
+    RAISE EXCEPTION 'FALTA: TRUNCATE otorgado a anon/authenticated en analyses';
+  END IF;
+  RAISE NOTICE 'OK TRUNCATE revocado';
+
+  -- 9) verify_api_key no ejecutable por authenticated (solo service_role).
+  IF has_function_privilege('authenticated', 'public.verify_api_key(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FALTA: verify_api_key ejecutable por authenticated';
+  END IF;
+  RAISE NOTICE 'OK verify_api_key solo service_role';
+
+  -- 10) cleanup_append_only_tables existe y restringida.
+  IF to_regprocedure('public.cleanup_append_only_tables(integer)') IS NULL THEN
+    RAISE EXCEPTION 'FALTA: cleanup_append_only_tables no existe';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.cleanup_append_only_tables(integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FALTA: cleanup_append_only_tables ejecutable por authenticated';
+  END IF;
+  RAISE NOTICE 'OK cleanup_append_only_tables';
 END $$;
