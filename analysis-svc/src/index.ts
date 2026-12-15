@@ -4,6 +4,8 @@ import rateLimit from '@fastify/rate-limit'
 import * as Sentry from '@sentry/node'
 import { healthRoutes } from './routes/health.js'
 import { analyzeRoutes } from './routes/analyze.js'
+import { genReqId } from './infrastructure/http/request-id.js'
+import { registerErrorHandling } from './infrastructure/http/error-handler.js'
 
 function validateStartupEnv(): void {
   const isProd = process.env.NODE_ENV === 'production'
@@ -48,7 +50,8 @@ if (process.env.SENTRY_DSN) {
   })
 }
 
-const server = Fastify({ logger: true })
+const server = Fastify({ logger: true, genReqId })
+registerErrorHandling(server, { service: 'analysis-svc' })
 
 // HARDENED (2026-11-13): rate limit, como en el resto de los servicios.
 // /v1/analyze dispara trabajo caro (descarga + descifrado + parseo), así que

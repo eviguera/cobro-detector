@@ -6,6 +6,8 @@ import * as Sentry from '@sentry/node'
 import { healthRoutes } from './routes/health.js'
 import { notificationRoutes } from './routes/notifications.js'
 import { claimReminderRoutes } from './routes/claim-reminders.js'
+import { genReqId } from './infrastructure/http/request-id.js'
+import { registerErrorHandling } from './infrastructure/http/error-handler.js'
 
 function validateStartupEnv(): void {
   const isProd = process.env.NODE_ENV === 'production'
@@ -45,7 +47,8 @@ if (process.env.SENTRY_DSN) {
   })
 }
 
-const server = Fastify({ logger: true })
+const server = Fastify({ logger: true, genReqId })
+registerErrorHandling(server, { service: 'notification-svc' })
 
 // HARDENED (2026-11): CORS estricto + rate limit.
 // En producción se define CORS_ORIGINS con el dominio de la app.
