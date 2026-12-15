@@ -10,6 +10,8 @@ import { registerErrorHandling } from './infrastructure/http/error-handler.js'
 import { buildLoggerOptions, registerResponseLogging } from './infrastructure/http/logger.js'
 import { registerSecurityHeaders } from './infrastructure/http/security-headers.js'
 import { BODY_LIMIT_BYTES } from './infrastructure/http/limits.js'
+import { ProcessMetrics, registerProcessMetrics } from './infrastructure/http/metrics.js'
+import { metricsRoutes } from './infrastructure/http/metrics-route.js'
 
 function validateStartupEnv(): void {
   const isProd = process.env.NODE_ENV === 'production'
@@ -56,8 +58,10 @@ const app = Fastify({
   bodyLimit: BODY_LIMIT_BYTES,
   genReqId,
 })
+const metrics = new ProcessMetrics()
 registerErrorHandling(app, { service: 'api-svc' })
 registerResponseLogging(app)
+registerProcessMetrics(app, metrics)
 registerSecurityHeaders(app)
 // HARDENED (2026-11): CORS estricto + rate limit.
 // En producción se define CORS_ORIGINS con el dominio de la app.
@@ -82,6 +86,7 @@ await app.register(rateLimit, {
 
 await app.register(healthRoutes)
 await app.register(authRoutes)
+await app.register(metricsRoutes, { service: 'api-svc', version: '1.0.0', metrics })
 
 // En Vercel (serverless) este handler es el entrypoint de la función:
 // nunca se llama a `listen()` (no hay puerto real y Fastify falla al

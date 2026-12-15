@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import Fastify from 'fastify'
 import { healthRoutes } from './health.js'
 import { adminRoutes } from './admin.js'
@@ -40,7 +40,7 @@ const mockState = vi.hoisted(() => {
 
   state.current = defaultMockData()
 
-  return { state, defaultMockData }
+  return { state, defaultMockData, rpcCalls: 0 }
 })
 
 vi.mock('../infrastructure/adapters/supabase-client.js', () => {
@@ -78,6 +78,7 @@ vi.mock('../infrastructure/adapters/supabase-client.js', () => {
         }),
       })),
       rpc: vi.fn((name: string) => {
+        mockState.rpcCalls += 1
         const data = mockState.state.current!
         if (data.failingTable) {
           return Promise.resolve({ data: null, error: { message: 'permission denied for table ' + data.failingTable } })
@@ -151,18 +152,16 @@ vi.mock('../security/supabase-jwt.js', () => {
 describe('admin routes', () => {
   let app: ReturnType<typeof Fastify>
 
-  beforeAll(async () => {
-    app = Fastify()
+  beforeEach(async () => {
+    mockState.state.current = mockState.defaultMockData()
+    mockState.rpcCalls = 0
+    app = Fastify({ logger: false })
     await app.register(healthRoutes)
     await app.register(adminRoutes)
     await app.ready()
   })
 
-  beforeEach(() => {
-    mockState.state.current = mockState.defaultMockData()
-  })
-
-  afterAll(async () => {
+  afterEach(async () => {
     await app.close()
   })
 
@@ -253,6 +252,68 @@ describe('admin routes', () => {
         },
       })
       expect(body.churnRisk.usersAtRisk).toBeGreaterThanOrEqual(1)
+    })
+  })
+
+  describe('caché en memoria de lecturas agregadas', () => {
+    it('cachea /v1/metrics dentro del TTL y recalcula al expirar', async () => {
+      let now = 1_000_000
+      const cachedApp = Fastify({ logger: false })
+      await cachedApp.register(adminRoutes, { cacheTtlMs: 30_000, now: () => now })
+      await cachedApp.ready()
+
+      const first = await cachedApp.inject({ method: 'GET', url: '/v1/metrics' })
+      const second = await cachedApp.inject({ method: 'GET', url: '/v1/metrics' })
+      expect(first.statusCode).toBe(200)
+      expect(second.statusCode).toBe(200)
+      expect(second.json()).toEqual(first.json())
+      expect(mockState.rpcCalls).toBe(1)
+
+      now += 30_001
+      const third = await cachedApp.inject({ method: 'GET', url: '/v1/metrics' })
+      expect(third.statusCode).toBe(200)
+      expect(third.json()).toEqual(first.json())
+      expect(mockState.rpcCalls).toBe(2)
+      await cachedApp.close()
+    })
+
+    it('cachea /v1/intelligence con el mismo shape', async () => {
+      const cachedApp = Fastify({ logger: false })
+      await cachedApp.register(adminRoutes, { cacheTtlMs: 30_000 })
+      await cachedApp.ready()
+
+      const first = await cachedApp.inject({ method: 'GET', url: '/v1/intelligence' })
+      const second = await cachedApp.inject({ method: 'GET', url: '/v1/intelligence' })
+      expect(first.statusCode).toBe(200)
+      expect(second.json()).toEqual(first.json())
+      expect(mockState.rpcCalls).toBe(1)
+      await cachedApp.close()
+    })
+
+    it('no cachea errores en /v1/metrics ni en /v1/intelligence', async () => {
+      const cachedApp = Fastify({ logger: false })
+      await cachedApp.register(adminRoutes, { cacheTtlMs: 30_000 })
+      await cachedApp.ready()
+
+      mockState.state.current!.failingTable = 'analyses'
+      const failedMetrics = await cachedApp.inject({ method: 'GET', url: '/v1/metrics' })
+      expect(failedMetrics.statusCode).toBe(500)
+      const failedIntelligence = await cachedApp.inject({ method: 'GET', url: '/v1/intelligence' })
+      expect(failedIntelligence.statusCode).toBe(500)
+      expect(mockState.rpcCalls).toBe(2)
+
+      mockState.state.current = mockState.defaultMockData()
+      const okMetrics = await cachedApp.inject({ method: 'GET', url: '/v1/metrics' })
+      const okIntelligence = await cachedApp.inject({ method: 'GET', url: '/v1/intelligence' })
+      expect(okMetrics.statusCode).toBe(200)
+      expect(okIntelligence.statusCode).toBe(200)
+      expect(mockState.rpcCalls).toBe(4)
+
+      // Ahora sí quedan cacheados.
+      await cachedApp.inject({ method: 'GET', url: '/v1/metrics' })
+      await cachedApp.inject({ method: 'GET', url: '/v1/intelligence' })
+      expect(mockState.rpcCalls).toBe(4)
+      await cachedApp.close()
     })
   })
 })
