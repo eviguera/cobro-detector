@@ -24,13 +24,13 @@ function buildHref(value: Periodo, q?: string): string {
 
 export default function FilterBar({ current, q }: Props) {
   return (
-    <div className="flex items-center gap-1 bg-secondary/60 rounded-xl p-1">
+    <div className="flex items-center gap-1 overflow-x-auto bg-secondary/60 rounded-xl p-1">
       {options.map((opt) => (
         <Link
           key={opt.value}
           href={buildHref(opt.value, q)}
           aria-current={current === opt.value ? 'page' : undefined}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all duration-200 ${
             current === opt.value
               ? 'bg-card text-foreground shadow-sm'
               : 'text-muted-foreground hover:text-muted-foreground'

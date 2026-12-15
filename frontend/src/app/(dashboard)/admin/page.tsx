@@ -52,7 +52,7 @@ export default async function AdminPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-5">
           <Users className="w-5 h-5 text-blue-500 mb-2" />
           <p className="text-2xl font-bold">{usersCount || 0}</p>
@@ -96,16 +96,16 @@ export default async function AdminPage() {
           <CardContent>
             <div className="space-y-2 max-h-64 overflow-y-auto">
             {(recentAnalyses || []).map((a) => (
-              <div key={a.id} className="flex items-center justify-between text-sm p-2 rounded-lg hover:bg-secondary">
+              <div key={a.id} className="flex flex-col gap-2 text-sm p-2 rounded-lg hover:bg-secondary sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-foreground">{a.file_name}</p>
                   <p className="text-xs text-muted-foreground">{a.bank || '—'} · {new Date(a.created_at).toLocaleDateString('es-CL')}</p>
                 </div>
-                <div className="text-right ml-3 flex-shrink-0">
+                <div className="flex items-center gap-2 sm:text-right sm:ml-3 sm:flex-shrink-0">
                   <Badge variant={a.status === 'completed' ? 'success' : a.status === 'error' ? 'destructive' : 'secondary'}>
                     {a.status}
                   </Badge>
-                  {a.anomalies_count ? <p className="text-xs mt-0.5 text-muted-foreground">{a.anomalies_count} anomalías</p> : null}
+                  {a.anomalies_count ? <p className="text-xs text-muted-foreground">{a.anomalies_count} anomalías</p> : null}
                 </div>
               </div>
             ))}
