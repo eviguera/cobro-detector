@@ -344,7 +344,7 @@ function LoginForm() {
   }[mode]
 
   return (
-    <main id="main-content" className="grid min-h-screen bg-background lg:grid-cols-[0.95fr_1.05fr]">
+    <main id="main-content" tabIndex={-1} className="grid min-h-screen bg-background outline-none lg:grid-cols-[0.95fr_1.05fr]">
       {/* Panel de marca */}
       <section className="relative hidden flex-col justify-between overflow-hidden bg-[#0d1220] p-10 text-white lg:flex xl:p-14 dark:bg-[#0b0f1a]">
         <div className="pointer-events-none absolute inset-0 hero-glow opacity-60" aria-hidden="true" />

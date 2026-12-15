@@ -4,6 +4,7 @@ import './globals.css'
 import { Toaster } from 'sonner'
 import { ThemeProvider } from 'next-themes'
 import { PostHogProvider } from '@/components/analytics/posthog-provider'
+import { RouteFocus } from '@/components/route-focus'
 
 // Fuentes self-hosted: elimina el @import bloqueante a Google Fonts del CSS
 // y mejora LCP/CLS. Los nombres de variable los consume tailwind.config.ts.
@@ -98,6 +99,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <PostHogProvider>
+            <RouteFocus />
             {children}
             <Toaster
               richColors
