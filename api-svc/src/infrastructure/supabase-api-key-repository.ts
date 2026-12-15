@@ -1,6 +1,9 @@
-import type { ApiKeyRepository, VerifyKeyResult } from '../domain/ports/api-key-repository.port'
+import type { ApiKeyRepository, ApiKeyPage, ApiKeyPageParams, VerifyKeyResult } from '../domain/ports/api-key-repository.port'
 import type { ApiKey } from '../domain/api-key.entity'
 import type { SupabaseClient } from '@supabase/supabase-js'
+
+// Proyección explícita: nunca se lee key_hash para listar claves.
+const API_KEY_LIST_COLUMNS = 'id, name, key_prefix, permissions, is_active, expires_at, created_at'
 
 export class SupabaseApiKeyRepository implements ApiKeyRepository {
   constructor(private supabase: SupabaseClient) {}
@@ -28,6 +31,23 @@ export class SupabaseApiKeyRepository implements ApiKeyRepository {
 
     if (error) return []
     return data as unknown as ApiKey[]
+  }
+
+  async findPageByUserId(userId: string, params: ApiKeyPageParams): Promise<ApiKeyPage> {
+    const { limit, offset } = params
+    const { data, error, count } = await this.supabase
+      .from('api_keys')
+      .select(API_KEY_LIST_COLUMNS, { count: 'exact' })
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1)
+
+    if (error) {
+      throw new Error(`Error listing API keys: ${error.message}`)
+    }
+
+    const items = (data ?? []) as unknown as ApiKey[]
+    return { items, total: count ?? items.length }
   }
 
   async create(params: { user_id: string; name: string; key_hash: string; key_prefix: string; permissions: string[]; expires_at?: string | null }): Promise<ApiKey> {
