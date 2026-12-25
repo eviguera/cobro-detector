@@ -32,6 +32,7 @@ import PaywallButton from './paywall-button'
 import AutoRefresh from './auto-refresh'
 import ShareReportButton from './share-report-button'
 import { RetryAnalysisButton } from '@/components/analysis/retry-analysis-button'
+import { ReportViewedTracker } from '@/components/analytics/report-viewed-tracker'
 
 interface Props {
   params: Promise<{ id: string }>
@@ -218,6 +219,7 @@ export default async function AnalysisDetailPage({ params }: Props) {
 
   return (
     <ReportSelectionProvider analysisId={analysis.id} keys={anomalyKeys}>
+      <ReportViewedTracker analysisId={analysis.id} />
       <div className="animate-fade-in space-y-6 pb-24 md:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">

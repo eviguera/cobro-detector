@@ -1,0 +1,5 @@
+
+> cobro-detector@0.1.0 typecheck:ci
+> tsc --noEmit -p tsconfig.check.json
+
+TYPECHECK_EXIT=0

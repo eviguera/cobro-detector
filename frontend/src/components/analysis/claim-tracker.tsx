@@ -149,7 +149,7 @@ export function ClaimTracker({ analysisId, initial, title = 'Reclamo CobroDetect
       if (next.sent_at !== undefined) setSentAt(next.sent_at)
       if (next.response_at !== undefined) setResponseAt(next.response_at)
       if (next.notes !== undefined) setNotes(next.notes)
-      void trackEvent('claim_status_changed', { analysis_id: analysisId, status: next.status })
+      void trackEvent('claim_marked', { analysis_id: analysisId, status: next.status })
       toast.success('Seguimiento actualizado')
     } catch {
       toast.error('No pudimos guardar el seguimiento. Intenta de nuevo.')

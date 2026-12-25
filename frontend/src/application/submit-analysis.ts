@@ -31,10 +31,24 @@ export interface SubmitAnalysisParams {
   userId: string
   isPlatino: boolean
   signal?: AbortSignal
+  /** Se invoca tras subir el archivo cifrado y crear la fila de `analyses`. */
+  onUploaded?: (analysisId: string) => void
+  /** Se invoca tras aceptar el encolado real en analysis-svc (POST /v1/analyze). */
+  onQueued?: (analysisId: string) => void
+}
+
+/** La telemetría nunca debe romper ni bloquear el flujo de análisis. */
+function notifySafely(callback: ((analysisId: string) => void) | undefined, analysisId: string): void {
+  if (!callback) return
+  try {
+    callback(analysisId)
+  } catch {
+    // Best-effort: ignorar errores del observador.
+  }
 }
 
 export async function submitAnalysis(params: SubmitAnalysisParams): Promise<AnalysisRunResponse> {
-  const { file, userId, isPlatino, signal } = params
+  const { file, userId, isPlatino, signal, onUploaded, onQueued } = params
 
   // 1. Cifrar archivo antes de subir (AES-256-GCM)
   const upload: UploadResult = await uploadFileToStorage(file, userId)
@@ -51,12 +65,22 @@ export async function submitAnalysis(params: SubmitAnalysisParams): Promise<Anal
     upload.encryptionKeyBase64,
   )
 
+  // Upload real = archivo subido + fila de análisis creada.
+  notifySafely(onUploaded, analysisId)
+
+  const encryptionData = {
+    storagePath: upload.storagePath,
+    ivBase64: upload.ivBase64,
+    encryptionKeyBase64: upload.encryptionKeyBase64,
+  }
+  const queuedCallback = onQueued
+    ? () => notifySafely(onQueued, analysisId)
+    : undefined
+
   try {
-    return await runAnalysis(analysisId, {
-      storagePath: upload.storagePath,
-      ivBase64: upload.ivBase64,
-      encryptionKeyBase64: upload.encryptionKeyBase64,
-    }, signal)
+    return onQueued
+      ? await runAnalysis(analysisId, encryptionData, signal, queuedCallback)
+      : await runAnalysis(analysisId, encryptionData, signal)
   } catch (error) {
     // Sin créditos: el backend responde 402 y no encola nada. Limpiamos el
     // registro y el archivo para no dejar basura en el historial.

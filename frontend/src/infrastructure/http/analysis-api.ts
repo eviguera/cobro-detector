@@ -15,6 +15,7 @@ export function runAnalysis(
   analysisId: string,
   encryptionData: EncryptionData,
   signal?: AbortSignal,
+  onQueued?: () => void,
 ): Promise<AnalysisRunResponse> {
   return (async () => {
     // 1. Encolar el análisis: el backend devuelve 202 Accepted inmediatamente.
@@ -34,6 +35,16 @@ export function runAnalysis(
         signal,
       },
     )
+
+    // Encolado real confirmado (202). Un fallo del observador no debe abortar
+    // el polling ni el análisis.
+    if (onQueued) {
+      try {
+        onQueued()
+      } catch {
+        // Best-effort.
+      }
+    }
 
     // 2. Polling hasta que el análisis termine (completed / awaiting_payment / error).
     const startTime = Date.now()

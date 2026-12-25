@@ -1,0 +1,11 @@
+
+> cobro-detector@0.1.0 test
+> jest
+
+
+Test Suites: 1 skipped, 27 passed, 27 of 28 total
+Tests:       4 skipped, 165 passed, 169 total
+Snapshots:   0 total
+Time:        8.295 s
+Ran all test suites in 2 projects.
+TEST_EXIT=0
