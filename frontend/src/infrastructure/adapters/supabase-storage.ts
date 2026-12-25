@@ -6,6 +6,7 @@ import {
   toBase64,
 } from '@/lib/encryption'
 import { buildStoragePath } from '@/domain/ports/storage.port'
+import { canonicalMimeTypeForFile } from '@/lib/validation/upload-file'
 import { getStoragePort } from './storage/storage.factory'
 
 export interface UploadResult {
@@ -39,24 +40,14 @@ async function wrapKeyOnServer(rawKeyBase64: string): Promise<string> {
  * contenido se cifra antes de subir, pero Supabase igual valida el
  * `contentType`: hay que declarar el tipo original del archivo, no
  * `application/octet-stream`.
+ *
+ * Se delega en `canonicalMimeTypeForFile` para que Storage, `analyses.file_type`
+ * y `analysis-svc` usen exactamente el mismo MIME. Formatos aceptados hoy:
+ * PDF, CSV y Excel `.xlsx` (el parser rechaza `.xls` OLE2 en
+ * `analysis-svc/src/infrastructure/adapters/parser.ts:98-99`).
  */
-function resolveUploadContentType(file: File): string {
-  const allowed = [
-    'text/csv',
-    'application/pdf',
-    'application/vnd.ms-excel',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  ]
-  if (allowed.includes(file.type)) return file.type
-
-  const name = file.name.toLowerCase()
-  if (name.endsWith('.csv')) return 'text/csv'
-  if (name.endsWith('.pdf')) return 'application/pdf'
-  if (name.endsWith('.xls')) return 'application/vnd.ms-excel'
-  if (name.endsWith('.xlsx')) {
-    return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-  }
-  return 'application/pdf'
+export function resolveUploadContentType(file: File): string {
+  return canonicalMimeTypeForFile(file)
 }
 
 /**

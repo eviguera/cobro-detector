@@ -1,5 +1,12 @@
-import { apiFetch, services } from './client'
+import { apiFetch, services, ApiError } from './client'
 import type { Analysis, AnalysisRunResponse } from '@/domain'
+import {
+  ANALYSIS_TIMEOUT_MESSAGE,
+  AnalysisApiError,
+  copyForAnalysisError,
+  mapStatusToAnalysisError,
+  toFacingAnalysisError,
+} from '@/lib/errors/analysis-errors'
 
 const POLL_INTERVAL_MS = 3000
 // Un poco menos que el timeout de 2 min del frontend para dejar margen de reacción.
@@ -9,6 +16,31 @@ interface EncryptionData {
   storagePath: string
   ivBase64: string
   encryptionKeyBase64: string
+}
+
+/**
+ * Envuelve `apiFetch` para que ningún error de `analysis-svc` llegue crudo a la
+ * UI: el status HTTP se mapea a un mensaje en español y el body del servidor
+ * (HTML, SQL, stack, paths) se descarta.
+ */
+async function analysisApiFetch<T>(
+  baseUrl: string,
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  try {
+    return await apiFetch<T>(baseUrl, path, options)
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const mapped = mapStatusToAnalysisError(error.status)
+      throw new AnalysisApiError(mapped.code, mapped.message, error.status)
+    }
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw error
+    }
+    const mapped = toFacingAnalysisError(error)
+    throw new AnalysisApiError(mapped.code, mapped.message)
+  }
 }
 
 export function runAnalysis(
@@ -21,7 +53,7 @@ export function runAnalysis(
     // 1. Encolar el análisis: el backend devuelve 202 Accepted inmediatamente.
     // Se envían los metadatos de cifrado para que el microservicio pueda
     // descargar, descifrar y eliminar el archivo de Storage.
-    await apiFetch<{ analysisId: string; status: string; message: string }>(
+    await analysisApiFetch<{ analysisId: string; status: string; message: string }>(
       services.analysis.baseUrl,
       '/v1/analyze',
       {
@@ -55,7 +87,7 @@ export function runAnalysis(
         throw abortErr
       }
 
-      const analysis = await apiFetch<Analysis>(
+      const analysis = await analysisApiFetch<Analysis>(
         services.analysis.baseUrl,
         `/v1/analyses/${analysisId}`,
         { signal },
@@ -66,15 +98,15 @@ export function runAnalysis(
       }
 
       if (analysis.status === 'error') {
-        throw new Error(`El análisis falló: ${analysis.id}`)
+        const copy = copyForAnalysisError('unreadable_file')
+        throw new AnalysisApiError(copy.code, copy.message)
       }
 
       // pending / processing / queued: seguir esperando.
       const elapsed = Date.now() - startTime
       if (elapsed >= MAX_ELAPSED_MS) {
-        throw new Error(
-          'El análisis está tardando más de lo esperado. Puedes revisar el historial en unos minutos.',
-        )
+        const copy = copyForAnalysisError('timeout')
+        throw new AnalysisApiError(copy.code, ANALYSIS_TIMEOUT_MESSAGE)
       }
 
       await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS))
@@ -90,7 +122,7 @@ export function runAnalysis(
  * refresca sola).
  */
 export async function rerunAnalysis(analysisId: string): Promise<void> {
-  await apiFetch<{ analysisId: string; status: string; message: string }>(
+  await analysisApiFetch<{ analysisId: string; status: string; message: string }>(
     services.analysis.baseUrl,
     '/v1/analyze',
     {
@@ -117,7 +149,7 @@ function mapAnalysisToResponse(analysis: Analysis): AnalysisRunResponse {
 }
 
 export function getAnalysis(id: string): Promise<Analysis> {
-  return apiFetch<Analysis>(
+  return analysisApiFetch<Analysis>(
     services.analysis.baseUrl,
     `/v1/analyses/${id}`,
   )

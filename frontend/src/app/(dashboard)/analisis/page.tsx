@@ -20,6 +20,7 @@ import {
   Building2,
   Clock3,
   Lock,
+  Eye,
 } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
@@ -28,13 +29,21 @@ import Link from 'next/link'
 
 import { SecurityBadge } from '@/components/security-badge'
 import BankDownloadGuide from '@/components/analysis/bank-download-guide'
+import { DemoAnalysisView } from '@/components/analysis/demo-analysis-view'
 import { Card } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { createClient } from '@/lib/supabase/client'
 import { submitAnalysis, NoCreditsError, AnalysisFailedError } from '@/application/submit-analysis'
 import { buildAnalysisInsights } from '@/lib/analysis-insights'
 import { trackEvent } from '@/lib/product-events'
+import { capturePostHogEvent } from '@/lib/posthog'
 import { statementFormatFromFile } from '@/domain/funnel-events'
+import {
+  ACCEPTED_FILE_TYPES_ATTRIBUTE,
+  UPLOAD_FORMATS_HELP,
+  validateUploadFile,
+} from '@/lib/validation/upload-file'
+import { isAbortError, toFacingAnalysisError } from '@/lib/errors/analysis-errors'
 import type { AnalysisRunResponse } from '@/domain'
 
 type Step = 'upload' | 'analyzing' | 'done'
@@ -80,6 +89,8 @@ function AnalisisPageContent() {
   const [loading, setLoading] = useState(false)
   const [creditsLeft, setCreditsLeft] = useState<number | null>(null)
   const [fileError, setFileError] = useState('')
+  const [fileErrorGuidance, setFileErrorGuidance] = useState('')
+  const [demoMode, setDemoMode] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -117,35 +128,76 @@ function AnalisisPageContent() {
 
   useEffect(() => () => abortRef.current?.abort(), [])
 
-  const handleFile = useCallback(async (f: File) => {
-    const allowed = [
-      'application/pdf',
-      'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'text/csv',
-    ]
-    if (!allowed.includes(f.type) && !f.name.match(/\.(pdf|xlsx|xls|csv)$/i)) {
-      setFileError('Ese archivo no es un PDF, Excel o CSV válido. Usa la cartola tal como la descarga tu banco.')
-      return
-    }
-    if (f.size > 10 * 1024 * 1024) {
-      setFileError('Tu archivo pesa más de 10 MB. Descarga la cartola del mes, no del año.')
-      return
-    }
-
-    const valid = await validateFileMagicBytes(f)
-    if (!valid) {
-      setFileError('El contenido del archivo no coincide con su extensión. Vuelve a descargar la cartola desde el banco.')
-      return
-    }
-
-    setFileError('')
-    setFile(f)
+  const clearFileSelection = useCallback(() => {
+    setFile(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
   }, [])
 
+  const rejectFile = useCallback(
+    (message: string, guidance: string) => {
+      clearFileSelection()
+      setFileError(message)
+      setFileErrorGuidance(guidance)
+    },
+    [clearFileSelection]
+  )
+
+  const clearFileError = useCallback(() => {
+    setFileError('')
+    setFileErrorGuidance('')
+  }, [])
+
+  const handleFile = useCallback(
+    async (f: File) => {
+      // 1. Validación pura (formato, tamaño, extensión/MIME) antes de tocar
+      //    Storage, `analyses` o `/v1/analyze`.
+      const validation = validateUploadFile({ name: f.name, size: f.size, type: f.type })
+      if (!validation.ok) {
+        rejectFile(validation.message, validation.guidance)
+        return
+      }
+
+      // 2. El contenido real debe coincidir con la extensión.
+      let valid = false
+      try {
+        valid = await validateFileMagicBytes(f)
+      } catch {
+        rejectFile(
+          'No pudimos leer el archivo seleccionado.',
+          'Vuelve a descargar la cartola original desde tu banco y súbela de nuevo.'
+        )
+        return
+      }
+      if (!valid) {
+        rejectFile(
+          'El contenido del archivo no coincide con su extensión.',
+          'Vuelve a descargar la cartola original desde tu banco. Aceptamos PDF (.pdf), CSV (.csv) o Excel (.xlsx).'
+        )
+        return
+      }
+
+      clearFileError()
+      setFile(f)
+    },
+    [rejectFile, clearFileError]
+  )
+
   async function validateFileMagicBytes(file: File): Promise<boolean> {
-    const header = await file.slice(0, 16).arrayBuffer()
-    const bytes = new Uint8Array(header)
+    const slice = file.slice(0, 16)
+    let bytes: Uint8Array
+    if (typeof slice.arrayBuffer === 'function') {
+      bytes = new Uint8Array(await slice.arrayBuffer())
+    } else {
+      // Fallback para navegadores/entornos sin Blob.arrayBuffer.
+      const header = await new Promise<ArrayBuffer>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () =>
+          resolve(reader.result instanceof ArrayBuffer ? reader.result : new ArrayBuffer(0))
+        reader.onerror = () => reject(reader.error ?? new Error('No se pudo leer el archivo'))
+        reader.readAsArrayBuffer(slice)
+      })
+      bytes = new Uint8Array(header)
+    }
 
     if (file.name.toLowerCase().endsWith('.pdf')) {
       return bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46
@@ -153,9 +205,6 @@ function AnalisisPageContent() {
 
     if (file.name.toLowerCase().endsWith('.xlsx')) {
       return bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04
-    }
-    if (file.name.toLowerCase().endsWith('.xls')) {
-      return bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0
     }
 
     if (file.name.toLowerCase().endsWith('.csv')) {
@@ -168,7 +217,7 @@ function AnalisisPageContent() {
       return true
     }
 
-    return true
+    return false
   }
 
   const handleDrop = useCallback(
@@ -183,6 +232,15 @@ function AnalisisPageContent() {
 
   const runAnalysis = async () => {
     if (!file || loading) return
+
+    // Revalidación justo antes de invocar `submitAnalysis`: si el archivo
+    // cambió o quedó un estado inválido, se corta antes de subir bytes a
+    // Storage, insertar en `analyses`, llamar a `/v1/analyze` o consumir créditos.
+    const validation = validateUploadFile({ name: file.name, size: file.size, type: file.type })
+    if (!validation.ok) {
+      rejectFile(validation.message, validation.guidance)
+      return
+    }
 
     if (hasNoCredits) {
       toast.error('No tienes créditos disponibles. Compra un plan para continuar.')
@@ -283,6 +341,13 @@ function AnalisisPageContent() {
 
       if (err instanceof AnalysisFailedError) {
         const timedOut = /abort/i.test(err.message)
+        const facing = timedOut
+          ? {
+              title: 'El análisis tardó demasiado',
+              message:
+                'El análisis tardó demasiado. Puedes revisar el historial en unos minutos; si no aparece, vuelve a intentarlo.',
+            }
+          : toFacingAnalysisError(err)
         setResult({
           analysisId: err.analysisId,
           status: 'failed',
@@ -291,22 +356,25 @@ function AnalisisPageContent() {
           recoverableAmount: 0,
           summary: '',
           bank: '',
-          syncError: timedOut
-            ? 'El análisis está tardando más de lo esperado. Puedes revisar el historial en unos minutos; si no aparece, vuelve a intentarlo.'
-            : err.message,
+          syncError: facing.message,
         })
         setStep('done')
-        toast.error(timedOut ? 'El análisis está tardando más de lo esperado' : 'No pudimos completar el análisis')
+        toast.error(facing.title)
         return
       }
 
-      if (err instanceof Error && err.name === 'AbortError') {
-        toast.error('El análisis tardó demasiado. Intenta nuevamente.')
+      if (isAbortError(err)) {
+        setFileError('El análisis tardó demasiado. Intenta nuevamente.')
+        setFileErrorGuidance('Tu archivo sigue seleccionado; puedes intentar analizarlo de nuevo.')
         setStep('upload')
         return
       }
 
-      toast.error(err instanceof Error ? err.message : 'Error al analizar el archivo')
+      // Cualquier otro error (subida a Storage, creación de la fila, red,
+      // 4xx/5xx) se muestra inline junto al input, con mensaje mapeado: nunca
+      // se vuelca `err.message` crudo del servidor.
+      const facing = toFacingAnalysisError(err)
+      rejectFile(facing.message, 'Puedes revisar el formato y tamaño del archivo e intentarlo de nuevo.')
       setStep('upload')
     } finally {
       clearInterval(interval)
@@ -331,8 +399,29 @@ function AnalisisPageContent() {
     setCurrentAnalysisStep(0)
     setElapsed(0)
     setLoading(false)
+    setFileError('')
+    setFileErrorGuidance('')
     if (fileInputRef.current) fileInputRef.current.value = ''
   }, [])
+
+  const openDemo = useCallback(() => {
+    // Señal opcional solo en PostHog: el demo NO escribe en `public.events`
+    // (ni `upload`, ni `analysis_started`, ni `report_viewed`).
+    try {
+      capturePostHogEvent('demo_analysis_viewed', { is_demo: true })
+    } catch {
+      // Analytics es best-effort.
+    }
+    setDemoMode(true)
+  }, [])
+
+  const closeDemo = useCallback(() => {
+    setDemoMode(false)
+  }, [])
+
+  if (demoMode) {
+    return <DemoAnalysisView onUploadOwnStatement={closeDemo} />
+  }
 
   if (step === 'upload') {
     return (
@@ -354,26 +443,36 @@ function AnalisisPageContent() {
             uno por uno, con evidencia para reclamar.
           </p>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {isPlatino ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-warning-200 bg-warning-50 px-3 py-1 text-xs font-medium text-warning-700 dark:border-warning-500/25 dark:bg-warning-500/10 dark:text-warning-500">
-                <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                Plan Platino · pagas 20% solo si encontramos cobros
-              </span>
-            ) : creditsLeft !== null ? (
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
-                  hasNoCredits
-                    ? 'border-danger-200 bg-danger-50 text-danger-700 dark:border-danger-500/25 dark:bg-danger-500/10 dark:text-danger-500'
-                    : 'border-border bg-secondary/60 text-foreground'
-                }`}
-              >
-                <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-                {hasNoCredits
-                  ? 'Sin créditos disponibles'
-                  : `${creditsLeft} crédito${creditsLeft !== 1 ? 's' : ''} disponible${creditsLeft !== 1 ? 's' : ''}`}
-              </span>
-            ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {isPlatino ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-warning-200 bg-warning-50 px-3 py-1 text-xs font-medium text-warning-700 dark:border-warning-500/25 dark:bg-warning-500/10 dark:text-warning-500">
+                  <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                  Plan Platino · pagas 20% solo si encontramos cobros
+                </span>
+              ) : creditsLeft !== null ? (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
+                    hasNoCredits
+                      ? 'border-danger-200 bg-danger-50 text-danger-700 dark:border-danger-500/25 dark:bg-danger-500/10 dark:text-danger-500'
+                      : 'border-border bg-secondary/60 text-foreground'
+                  }`}
+                >
+                  <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                  {hasNoCredits
+                    ? 'Sin créditos disponibles'
+                    : `${creditsLeft} crédito${creditsLeft !== 1 ? 's' : ''} disponible${creditsLeft !== 1 ? 's' : ''}`}
+                </span>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={openDemo}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              Ver análisis de ejemplo
+            </button>
           </div>
         </div>
 
@@ -410,12 +509,14 @@ function AnalisisPageContent() {
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={handleDrop}
-              className={`relative block cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition-all duration-300 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 sm:p-12 ${
-                file
-                  ? 'border-success-500 bg-success-50/40 dark:bg-success-500/5'
-                  : dragging
-                    ? 'border-primary bg-accent/60'
-                    : 'border-border bg-card hover:border-primary/40 hover:bg-secondary/30'
+              className={`relative block rounded-2xl border-2 border-dashed p-8 text-center transition-all duration-300 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 sm:p-12 ${
+                fileError
+                  ? 'border-danger-200 bg-danger-50/30 dark:border-danger-500/25 dark:bg-danger-500/5'
+                  : file
+                    ? 'border-success-500 bg-success-50/40 dark:bg-success-500/5'
+                    : dragging
+                      ? 'border-primary bg-accent/60'
+                      : 'border-border bg-card hover:border-primary/40 hover:bg-secondary/30'
               }`}
             >
               <input
@@ -423,9 +524,15 @@ function AnalisisPageContent() {
                 ref={fileInputRef}
                 type="file"
                 className="sr-only"
-                accept=".pdf,.xlsx,.xls,.csv"
-                onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
-                aria-describedby="analysis-file-help"
+                accept={ACCEPTED_FILE_TYPES_ATTRIBUTE}
+                onChange={(e) => {
+                  const selected = e.target.files?.[0]
+                  if (selected) void handleFile(selected)
+                }}
+                aria-describedby={
+                  fileError ? 'analysis-file-help analysis-file-error' : 'analysis-file-help'
+                }
+                aria-invalid={fileError ? true : undefined}
               />
 
               {file ? (
@@ -435,22 +542,24 @@ function AnalisisPageContent() {
                   </div>
                   <p className="font-display text-base font-semibold text-foreground">{file.name}</p>
                   <p className="num mt-1 text-sm text-muted-foreground">{(file.size / 1024).toFixed(0)} KB</p>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault()
-                      e.stopPropagation()
-                      setFile(null)
-                      if (fileInputRef.current) fileInputRef.current.value = ''
-                    }}
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                  >
-                    <X className="h-3 w-3" aria-hidden="true" />
-                    Quitar archivo
-                  </button>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        clearFileSelection()
+                        clearFileError()
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="h-3 w-3" aria-hidden="true" />
+                      Quitar archivo
+                    </button>
+                  </div>
                 </div>
               ) : (
-                <label htmlFor="analysis-file" className="flex cursor-pointer flex-col items-center">
+                <div className="flex flex-col items-center">
                   <div
                     className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl transition-all duration-300 ${
                       dragging ? 'scale-110 bg-primary/10 text-primary' : 'bg-secondary/60 text-muted-foreground'
@@ -461,25 +570,51 @@ function AnalisisPageContent() {
                   <p className="font-display text-base font-semibold text-foreground">
                     Arrastra tu cartola aquí
                   </p>
-                  <p className="mt-1 text-sm text-muted-foreground">o haz clic para seleccionar un archivo</p>
-                </label>
+                  <p className="mt-1 text-sm text-muted-foreground">o selecciona un archivo desde tu dispositivo</p>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      fileInputRef.current?.click()
+                    }}
+                    className="mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    <Upload className="h-4 w-4" aria-hidden="true" />
+                    Seleccionar archivo
+                  </button>
+                </div>
               )}
             </div>
 
             <p id="analysis-file-help" className="num mt-2 text-xs text-muted-foreground">
-              {file ? 'Archivo listo para analizar · ' : ''}PDF, Excel (.xlsx) o CSV · Máximo 10 MB
+              {file ? `Archivo listo para analizar · ${UPLOAD_FORMATS_HELP}` : UPLOAD_FORMATS_HELP}
             </p>
 
             {fileError ? (
-              <div role="alert" className="mt-3 flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-4 py-3 dark:border-danger-500/25 dark:bg-danger-500/10">
+              <div
+                id="analysis-file-error"
+                role="alert"
+                className="mt-3 flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-4 py-3 dark:border-danger-500/25 dark:bg-danger-500/10"
+              >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-600 dark:text-danger-500" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] font-medium text-danger-700 dark:text-danger-500">{fileError}</p>
-                  <p className="mt-0.5 text-[11px] text-danger-700/80 dark:text-danger-500/80">
+                  {fileErrorGuidance ? (
+                    <p className="mt-0.5 text-[12px] leading-relaxed text-danger-700 dark:text-danger-500">
+                      {fileErrorGuidance}
+                    </p>
+                  ) : null}
+                  <p className="mt-1 text-[11px] text-danger-700 dark:text-danger-500">
                     Si el problema sigue, escríbenos a soporte@cobrodetector.cl con el nombre del archivo.
                   </p>
                 </div>
-                <button type="button" onClick={() => setFileError('')} aria-label="Cerrar aviso" className="text-danger-600 hover:text-danger-700 dark:text-danger-500">
+                <button
+                  type="button"
+                  onClick={clearFileError}
+                  aria-label="Cerrar aviso"
+                  className="rounded p-1 text-danger-600 hover:text-danger-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-danger-500"
+                >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
