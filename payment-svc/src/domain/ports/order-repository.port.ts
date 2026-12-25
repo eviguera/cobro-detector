@@ -13,7 +13,7 @@ export interface OrderRepository {
 
   findById(id: string): Promise<Order | null>
 
-  findByExternalRef(id: string): Promise<Pick<Order, 'id' | 'user_id' | 'credits_purchased' | 'status' | 'plan'> | null>
+  findByExternalRef(id: string): Promise<Pick<Order, 'id' | 'user_id' | 'credits_purchased' | 'status' | 'plan' | 'amount_clp'> | null>
 
   /**
    * Actualiza la orden. Si se pasa `expectedStatus`, el UPDATE es un

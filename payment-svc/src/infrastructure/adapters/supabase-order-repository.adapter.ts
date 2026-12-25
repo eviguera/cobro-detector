@@ -42,10 +42,10 @@ export class SupabaseOrderRepositoryAdapter implements OrderRepository {
     return data as unknown as Order
   }
 
-  async findByExternalRef(id: string): Promise<Pick<Order, 'id' | 'user_id' | 'credits_purchased' | 'status' | 'plan'> | null> {
+  async findByExternalRef(id: string): Promise<Pick<Order, 'id' | 'user_id' | 'credits_purchased' | 'status' | 'plan' | 'amount_clp'> | null> {
     const { data, error } = await this.supabase
       .from('orders')
-      .select('id, user_id, credits_purchased, status, plan')
+      .select('id, user_id, credits_purchased, status, plan, amount_clp')
       .eq('id', id)
       .single()
 
@@ -54,7 +54,7 @@ export class SupabaseOrderRepositoryAdapter implements OrderRepository {
       throw new Error(`Error fetching order: ${error.message}`)
     }
     if (!data) return null
-    return data as unknown as Pick<Order, 'id' | 'user_id' | 'credits_purchased' | 'status' | 'plan'>
+    return data as unknown as Pick<Order, 'id' | 'user_id' | 'credits_purchased' | 'status' | 'plan' | 'amount_clp'>
   }
 
   async updateStatus(id: string, updateData: {
