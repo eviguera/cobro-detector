@@ -12,7 +12,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint src/",
-    "benchmark": "tsx scripts/benchmark.ts"
+    "benchmark": "tsx scripts/benchmark.ts",
+    "benchmark:baseline": "tsx scripts/benchmark-labeled.ts",
+    "benchmark:baseline:fixtures": "tsx scripts/generate-labeled-fixtures.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.3.1",

@@ -1,0 +1,702 @@
+{
+  "name": "CobroDetector · set etiquetado de línea base",
+  "version": 1,
+  "synthetic": true,
+  "piiDisclaimer": "Todos los casos son 100% sintéticos: descripciones genéricas de comercios, montos inventados, fechas 2026 y ningún dato personal real (sin nombres, RUT, cuentas, tarjetas, teléfonos ni correos).",
+  "cases": [
+    {
+      "id": "santander-01",
+      "name": "Banco Santander · CSV · comisión repetida con contexto de cuotas + intereses",
+      "bank": "Banco Santander",
+      "format": "csv",
+      "file": "santander-01.csv",
+      "summary": "Venta en cuotas sin interés con 3 comisiones iguales (2 sobran) y un interés corriente del mismo mes y comercio.",
+      "rows": [
+        { "id": "S1", "date": "02/03/2026", "description": "VENTA TC SANTANDER 6 CUOTAS SIN INTERES", "amount": -180000 },
+        { "id": "C1", "date": "02/03/2026", "description": "COMISION CREDITO SANTANDER", "amount": -20000 },
+        { "id": "C2", "date": "02/03/2026", "description": "COMISION CREDITO SANTANDER", "amount": -20000 },
+        { "id": "C3", "date": "02/03/2026", "description": "COMISION CREDITO SANTANDER", "amount": -20000 },
+        { "id": "I1", "date": "10/03/2026", "description": "INTERES CORRIENTE SANTANDER", "amount": -7500 },
+        { "id": "P1", "date": "15/03/2026", "description": "COMPRA JUMBO", "amount": -23450 },
+        { "id": "P2", "date": "16/03/2026", "description": "PAGO CUENTA LUZ", "amount": -18900 }
+      ],
+      "expected": [
+        { "type": "duplicate_commission", "amount": 40000, "note": "2 cobros extra de comisión de $20.000" },
+        { "type": "installment_error", "amount": 7500, "note": "interés cobrado en venta en 6 cuotas sin interés" }
+      ]
+    },
+    {
+      "id": "santander-02",
+      "name": "Banco Santander · XLSX · cobro duplicado + cargo genérico",
+      "bank": "Banco Santander",
+      "format": "xlsx",
+      "file": "santander-02.xlsx",
+      "summary": "Dos cargos iguales el mismo día y un descriptor genérico 'SERVICIO 4521'.",
+      "rows": [
+        { "id": "P1", "date": "03/03/2026", "description": "COMPRA SANTANDER", "amount": -15000 },
+        { "id": "D1", "date": "05/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -23990 },
+        { "id": "D2", "date": "05/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -23990 },
+        { "id": "G1", "date": "06/03/2026", "description": "SERVICIO 4521", "amount": -4500 },
+        { "id": "P2", "date": "07/03/2026", "description": "COMPRA UBER TRIP", "amount": -7200 }
+      ],
+      "expected": [
+        { "type": "duplicate_charge", "amount": 23990, "note": "segundo cargo idéntico del mismo día" },
+        { "type": "unknown_charge", "amount": 4500, "note": "descriptor genérico sin comercio identificable" }
+      ]
+    },
+    {
+      "id": "santander-03",
+      "name": "Banco Santander · CSV · cartola limpia con suscripción mensual",
+      "bank": "Banco Santander",
+      "format": "csv",
+      "file": "santander-03.csv",
+      "summary": "Suscripción mensual legítima (3 meses), mantención y compras normales: 0 hallazgos.",
+      "rows": [
+        { "id": "P1", "date": "01/01/2026", "description": "PAGO AUTOMATICO NETFLIX", "amount": -8990 },
+        { "id": "P2", "date": "01/02/2026", "description": "PAGO AUTOMATICO NETFLIX", "amount": -8990 },
+        { "id": "P3", "date": "01/03/2026", "description": "PAGO AUTOMATICO NETFLIX", "amount": -8990 },
+        { "id": "P4", "date": "03/03/2026", "description": "COMPRA SANTANDER", "amount": -15000 },
+        { "id": "P5", "date": "04/03/2026", "description": "COMPRA UBER TRIP", "amount": -7200 },
+        { "id": "P6", "date": "05/03/2026", "description": "MANTENCION MENSUAL", "amount": -9900 },
+        { "id": "P7", "date": "06/03/2026", "description": "PAGO CUENTA LUZ", "amount": -21000 },
+        { "id": "P8", "date": "07/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -12990 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "santander-04",
+      "name": "Banco Santander · CSV · FP: comisiones legítimas con OP distinta + venta en cuotas sin comercio",
+      "bank": "Banco Santander",
+      "format": "csv",
+      "file": "santander-04.csv",
+      "summary": "Dos comisiones legítimas de operaciones distintas (OP 1001/1002) y una venta genérica en cuotas sin interés junto a un interés de otro producto.",
+      "rows": [
+        { "id": "C1", "date": "03/03/2026", "description": "COMISION CREDITO SANTANDER OP 1001", "amount": -12000 },
+        { "id": "C2", "date": "18/03/2026", "description": "COMISION CREDITO SANTANDER OP 1002", "amount": -12000 },
+        { "id": "S1", "date": "05/03/2026", "description": "VENTA EN CUOTAS SIN INTERES", "amount": -120000 },
+        { "id": "I1", "date": "20/03/2026", "description": "INTERES CORRIENTE SANTANDER", "amount": -9800 },
+        { "id": "P1", "date": "25/03/2026", "description": "COMPRA SANTANDER", "amount": -25000 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "bci-01",
+      "name": "BCI · CSV · cobro duplicado + cargo genérico",
+      "bank": "BCI",
+      "format": "csv",
+      "file": "bci-01.csv",
+      "summary": "Dos compras iguales el mismo día y un 'COM 8899' sin comercio.",
+      "rows": [
+        { "id": "D1", "date": "04/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -15990 },
+        { "id": "D2", "date": "04/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -15990 },
+        { "id": "G1", "date": "05/03/2026", "description": "COM 8899", "amount": -3000 },
+        { "id": "P1", "date": "06/03/2026", "description": "COMPRA BCI", "amount": -22000 },
+        { "id": "P2", "date": "07/03/2026", "description": "PAGO CUENTA AGUA", "amount": -15400 }
+      ],
+      "expected": [
+        { "type": "duplicate_charge", "amount": 15990, "note": "segundo cargo idéntico del mismo día" },
+        { "type": "unknown_charge", "amount": 3000, "note": "descriptor genérico 'COM 8899'" }
+      ]
+    },
+    {
+      "id": "bci-02",
+      "name": "BCI · PDF · comisión repetida",
+      "bank": "BCI",
+      "format": "pdf",
+      "file": "bci-02.pdf",
+      "summary": "PDF sintético con dos comisiones de crédito iguales del mismo mes.",
+      "rows": [
+        { "id": "C1", "date": "01/03/2026", "description": "COMISION CREDITO BCI", "amount": -15000 },
+        { "id": "C2", "date": "01/03/2026", "description": "COMISION CREDITO BCI", "amount": -15000 },
+        { "id": "P1", "date": "05/03/2026", "description": "COMPRA BCI", "amount": -20000 },
+        { "id": "P2", "date": "08/03/2026", "description": "COMPRA UBER TRIP", "amount": -7200 }
+      ],
+      "expected": [
+        { "type": "duplicate_commission", "amount": 15000, "note": "segundo cobro de comisión de $15.000" }
+      ]
+    },
+    {
+      "id": "bci-03",
+      "name": "BCI · XLSX · cargo incorrecto etiquetado en el archivo",
+      "bank": "BCI",
+      "format": "xlsx",
+      "file": "bci-03.xlsx",
+      "summary": "Columna tipo_anomalia=COBRO_INCORRECTO con motivo explícito.",
+      "rows": [
+        { "id": "T1", "date": "06/03/2026", "description": "CARGO SERVICIO DIGITAL", "amount": -7500, "tipo_anomalia": "COBRO_INCORRECTO", "motivo_reclamo": "Cargo no reconocido por el cliente" },
+        { "id": "P1", "date": "07/03/2026", "description": "COMPRA BCI", "amount": -21990 },
+        { "id": "P2", "date": "08/03/2026", "description": "PAGO CUENTA LUZ", "amount": -17300 }
+      ],
+      "expected": [
+        { "type": "incorrect_charge", "amount": 7500, "note": "etiqueta COBRO_INCORRECTO del archivo" }
+      ]
+    },
+    {
+      "id": "bci-04",
+      "name": "BCI · CSV · FP: dos cafés legítimos con mismo monto",
+      "bank": "BCI",
+      "format": "csv",
+      "file": "bci-04.csv",
+      "summary": "Dos compras legítimas de café en fechas distintas ($3.500) dentro de la ventana de 10 días.",
+      "rows": [
+        { "id": "P1", "date": "02/03/2026", "description": "COMPRA CAFE SINTETICO", "amount": -3500 },
+        { "id": "P2", "date": "04/03/2026", "description": "COMPRA CAFE SINTETICO", "amount": -3500 },
+        { "id": "P3", "date": "05/03/2026", "description": "PAGO TARJETA BCI", "amount": -25000 },
+        { "id": "P4", "date": "06/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -12990 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "chile-01",
+      "name": "Banco de Chile · CSV · comisión repetida con cuotas + intereses",
+      "bank": "Banco de Chile",
+      "format": "csv",
+      "file": "chile-01.csv",
+      "summary": "Venta en cuotas sin interés de Banco de Chile, dos comisiones iguales y un interés corriente del mismo mes.",
+      "rows": [
+        { "id": "S1", "date": "02/03/2026", "description": "VENTA TC BANCO DE CHILE 6 CUOTAS SIN INTERES", "amount": -240000 },
+        { "id": "C1", "date": "02/03/2026", "description": "COMISION CREDITO BANCO DE CHILE", "amount": -10000 },
+        { "id": "C2", "date": "02/03/2026", "description": "COMISION CREDITO BANCO DE CHILE", "amount": -10000 },
+        { "id": "I1", "date": "09/03/2026", "description": "INTERES CORRIENTE BANCO DE CHILE", "amount": -8500 },
+        { "id": "P1", "date": "12/03/2026", "description": "COMPRA JUMBO", "amount": -21000 },
+        { "id": "P2", "date": "14/03/2026", "description": "PAGO CUENTA AGUA", "amount": -15800 }
+      ],
+      "expected": [
+        { "type": "duplicate_commission", "amount": 10000, "note": "segundo cobro de comisión de $10.000" },
+        { "type": "installment_error", "amount": 8500, "note": "interés en venta en 6 cuotas sin interés" }
+      ]
+    },
+    {
+      "id": "chile-02",
+      "name": "Banco de Chile · PDF · cobro duplicado + cargo genérico",
+      "bank": "Banco de Chile",
+      "format": "pdf",
+      "file": "chile-02.pdf",
+      "summary": "PDF sintético con dos cargos iguales el mismo día y un 'CARGO SERVICIO DIGITAL'.",
+      "rows": [
+        { "id": "P1", "date": "04/03/2026", "description": "COMPRA BANCO DE CHILE", "amount": -15000 },
+        { "id": "G1", "date": "05/03/2026", "description": "CARGO SERVICIO DIGITAL", "amount": -7500 },
+        { "id": "D1", "date": "06/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -14990 },
+        { "id": "D2", "date": "06/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -14990 }
+      ],
+      "expected": [
+        { "type": "unknown_charge", "amount": 7500, "note": "descriptor genérico CARGO SERVICIO DIGITAL" },
+        { "type": "duplicate_charge", "amount": 14990, "note": "segundo cargo idéntico del mismo día" }
+      ]
+    },
+    {
+      "id": "chile-03",
+      "name": "Banco de Chile · XLSX · FN: merchantKey distinto entre venta e interés",
+      "bank": "Banco de Chile",
+      "format": "xlsx",
+      "file": "chile-03.xlsx",
+      "summary": "La venta se describe como 'VENTA TC BANCO DE CHILE 6 CUOTAS SIN INTERES' y el interés como 'INTERES CORRIENTE CHILE'; el interés corresponde a la misma venta sin interés.",
+      "rows": [
+        { "id": "S1", "date": "05/03/2026", "description": "VENTA TC BANCO DE CHILE 6 CUOTAS SIN INTERES", "amount": -200000 },
+        { "id": "I1", "date": "20/03/2026", "description": "INTERES CORRIENTE CHILE", "amount": -7000 },
+        { "id": "P1", "date": "21/03/2026", "description": "COMPRA BANCO DE CHILE", "amount": -12000 }
+      ],
+      "expected": [
+        { "type": "installment_error", "amount": 7000, "note": "interés cobrado en la venta en 6 cuotas sin interés" }
+      ]
+    },
+    {
+      "id": "chile-04",
+      "name": "Banco de Chile · CSV · FP: claves de sistema legítimas (TRF/SERVICIO/CARGO POR EMISION)",
+      "bank": "Banco de Chile",
+      "format": "csv",
+      "file": "chile-04.csv",
+      "summary": "Transferencia, servicio básico y cargo por emisión descritos con prefijos genéricos pero legítimos.",
+      "rows": [
+        { "id": "P1", "date": "03/03/2026", "description": "TRF 001234", "amount": -50000 },
+        { "id": "P2", "date": "04/03/2026", "description": "SERVICIO DE AGUA", "amount": -15400 },
+        { "id": "P3", "date": "05/03/2026", "description": "CARGO POR EMISION", "amount": -4900 },
+        { "id": "P4", "date": "06/03/2026", "description": "COMPRA BANCO DE CHILE", "amount": -18000 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "estado-01",
+      "name": "BancoEstado · CSV · etiquetas COBRO_DOBLE y COBRO_INCORRECTO",
+      "bank": "BancoEstado",
+      "format": "csv",
+      "file": "estado-01.csv",
+      "summary": "El archivo trae una fila COBRO_DOBLE que referencia a su gemela y otra COBRO_INCORRECTO con motivo.",
+      "rows": [
+        { "id": "T1", "date": "04/03/2026", "description": "COMPRA TIENDA SINTETICA", "amount": -30000, "tipo_anomalia": "COBRO_DOBLE", "id_transaccion_referencia": "T2" },
+        { "id": "T2", "date": "04/03/2026", "description": "COMPRA TIENDA SINTETICA", "amount": -30000 },
+        { "id": "X1", "date": "06/03/2026", "description": "CARGO SERVICIO DIGITAL", "amount": -7500, "tipo_anomalia": "COBRO_INCORRECTO", "motivo_reclamo": "Cargo no reconocido por el cliente" },
+        { "id": "P1", "date": "07/03/2026", "description": "COMPRA BANCO ESTADO", "amount": -14000 },
+        { "id": "P2", "date": "08/03/2026", "description": "COMPRA UBER TRIP", "amount": -6800 }
+      ],
+      "expected": [
+        { "type": "duplicate_commission", "amount": 30000, "note": "COBRO_DOBLE del archivo sobre la transacción referenciada T2" },
+        { "type": "incorrect_charge", "amount": 7500, "note": "COBRO_INCORRECTO del archivo" }
+      ]
+    },
+    {
+      "id": "estado-02",
+      "name": "BancoEstado · PDF · cobro duplicado",
+      "bank": "BancoEstado",
+      "format": "pdf",
+      "file": "estado-02.pdf",
+      "summary": "PDF sintético con dos compras iguales el mismo día.",
+      "rows": [
+        { "id": "P1", "date": "04/03/2026", "description": "COMPRA BANCO ESTADO", "amount": -9000 },
+        { "id": "D1", "date": "06/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -12990 },
+        { "id": "D2", "date": "06/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -12990 },
+        { "id": "P2", "date": "08/03/2026", "description": "PAGO CUENTA LUZ", "amount": -16000 }
+      ],
+      "expected": [
+        { "type": "duplicate_charge", "amount": 12990, "note": "segundo cargo idéntico del mismo día" }
+      ]
+    },
+    {
+      "id": "estado-03",
+      "name": "BancoEstado · CSV · cartola limpia con suscripción y seguros",
+      "bank": "BancoEstado",
+      "format": "csv",
+      "file": "estado-03.csv",
+      "summary": "Spotify mensual, mantención, seguro y compras normales: 0 hallazgos.",
+      "rows": [
+        { "id": "P1", "date": "01/01/2026", "description": "PAGO AUTOMATICO SPOTIFY PREMIUM", "amount": -4990 },
+        { "id": "P2", "date": "01/02/2026", "description": "PAGO AUTOMATICO SPOTIFY PREMIUM", "amount": -4990 },
+        { "id": "P3", "date": "01/03/2026", "description": "PAGO AUTOMATICO SPOTIFY PREMIUM", "amount": -4990 },
+        { "id": "P4", "date": "03/03/2026", "description": "COMPRA BANCO ESTADO", "amount": -19990 },
+        { "id": "P5", "date": "04/03/2026", "description": "COMPRA SHELL COMBUSTIBLE", "amount": -25000 },
+        { "id": "P6", "date": "05/03/2026", "description": "MANTENCION MENSUAL", "amount": -9900 },
+        { "id": "P7", "date": "06/03/2026", "description": "SEGURO DE VIDA", "amount": -12500 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "estado-04",
+      "name": "BancoEstado · CSV · FP: comisiones de montos distintos en el mismo bucket de $100",
+      "bank": "BancoEstado",
+      "format": "csv",
+      "file": "estado-04.csv",
+      "summary": "Dos comisiones legítimas de operaciones distintas con montos $5.000 y $5.049 (mismo bucket round(monto/100) y dentro del 1%).",
+      "rows": [
+        { "id": "C1", "date": "03/03/2026", "description": "COMISION CREDITO BANCO ESTADO OP 1001", "amount": -5000 },
+        { "id": "C2", "date": "17/03/2026", "description": "COMISION CREDITO BANCO ESTADO OP 1002", "amount": -5049 },
+        { "id": "P1", "date": "18/03/2026", "description": "COMPRA BANCO ESTADO", "amount": -12000 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "itau-01",
+      "name": "Itaú · CSV · comisión repetida + cobro duplicado + cargo genérico",
+      "bank": "Itaú",
+      "format": "csv",
+      "file": "itau-01.csv",
+      "summary": "Caso múltiple con los tres tipos de reglas determinísticas.",
+      "rows": [
+        { "id": "C1", "date": "02/03/2026", "description": "COMISION CREDITO ITAU", "amount": -8000 },
+        { "id": "C2", "date": "02/03/2026", "description": "COMISION CREDITO ITAU", "amount": -8000 },
+        { "id": "D1", "date": "04/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -13500 },
+        { "id": "D2", "date": "04/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -13500 },
+        { "id": "G1", "date": "05/03/2026", "description": "OPERACION 778899", "amount": -6000 },
+        { "id": "P1", "date": "06/03/2026", "description": "COMPRA ITAU", "amount": -11000 }
+      ],
+      "expected": [
+        { "type": "duplicate_commission", "amount": 8000, "note": "segunda comisión idéntica" },
+        { "type": "duplicate_charge", "amount": 13500, "note": "segundo cargo idéntico del mismo día" },
+        { "type": "unknown_charge", "amount": 6000, "note": "descriptor genérico OPERACION 778899" }
+      ]
+    },
+    {
+      "id": "itau-02",
+      "name": "Itaú · XLSX · intereses en venta en cuotas sin interés",
+      "bank": "Itaú",
+      "format": "xlsx",
+      "file": "itau-02.xlsx",
+      "summary": "Venta en 3 cuotas sin interés y un interés corriente del mismo mes.",
+      "rows": [
+        { "id": "S1", "date": "02/03/2026", "description": "VENTA TC ITAU 3 CUOTAS SIN INTERES", "amount": -90000 },
+        { "id": "I1", "date": "08/03/2026", "description": "INTERES CORRIENTE ITAU", "amount": -6200 },
+        { "id": "P1", "date": "10/03/2026", "description": "COMPRA ITAU", "amount": -15000 },
+        { "id": "P2", "date": "11/03/2026", "description": "COMPRA UBER TRIP", "amount": -7200 }
+      ],
+      "expected": [
+        { "type": "installment_error", "amount": 6200, "note": "interés cobrado en venta en 3 cuotas sin interés" }
+      ]
+    },
+    {
+      "id": "itau-03",
+      "name": "Itaú · PDF · cartola limpia",
+      "bank": "Itaú",
+      "format": "pdf",
+      "file": "itau-03.pdf",
+      "summary": "PDF sintético con compras normales y mantención: 0 hallazgos.",
+      "rows": [
+        { "id": "P1", "date": "01/03/2026", "description": "COMPRA ITAU", "amount": -12000 },
+        { "id": "P2", "date": "03/03/2026", "description": "COMPRA SUPERMERCADO SINTETICO", "amount": -22000 },
+        { "id": "P3", "date": "04/03/2026", "description": "PAGO CUENTA LUZ", "amount": -18000 },
+        { "id": "P4", "date": "05/03/2026", "description": "COMPRA UBER TRIP", "amount": -7200 },
+        { "id": "P5", "date": "06/03/2026", "description": "MANTENCION MENSUAL", "amount": -9900 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "itau-04",
+      "name": "Itaú · CSV · FP: venta en cuotas sin comercio + interés del mismo mes",
+      "bank": "Itaú",
+      "format": "csv",
+      "file": "itau-04.csv",
+      "summary": "La venta en cuotas no trae comercio (merchantKey vacío) y el interés corriente corresponde a otra línea.",
+      "rows": [
+        { "id": "S1", "date": "03/03/2026", "description": "VENTA EN CUOTAS SIN INTERES", "amount": -150000 },
+        { "id": "I1", "date": "12/03/2026", "description": "INTERES CORRIENTE ITAU", "amount": -7500 },
+        { "id": "P1", "date": "15/03/2026", "description": "COMPRA ITAU", "amount": -10000 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "scotiabank-01",
+      "name": "Scotiabank · CSV · cobro triplicado + cargo genérico",
+      "bank": "Scotiabank",
+      "format": "csv",
+      "file": "scotiabank-01.csv",
+      "summary": "Tres cargos iguales el mismo día (2 sobran) y un 'COM 1234'.",
+      "rows": [
+        { "id": "P1", "date": "03/03/2026", "description": "COMPRA SCOTIABANK", "amount": -12000 },
+        { "id": "D1", "date": "05/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -9900 },
+        { "id": "D2", "date": "05/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -9900 },
+        { "id": "D3", "date": "05/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -9900 },
+        { "id": "G1", "date": "06/03/2026", "description": "COM 1234", "amount": -3000 },
+        { "id": "P2", "date": "07/03/2026", "description": "PAGO CUENTA LUZ", "amount": -19000 }
+      ],
+      "expected": [
+        { "type": "duplicate_charge", "amount": 19800, "note": "2 cargos extra de $9.900" },
+        { "type": "unknown_charge", "amount": 3000, "note": "descriptor genérico COM 1234" }
+      ]
+    },
+    {
+      "id": "scotiabank-02",
+      "name": "Scotiabank · XLSX · etiqueta COBRO_ALTO_DUPLICADO",
+      "bank": "Scotiabank",
+      "format": "xlsx",
+      "file": "scotiabank-02.xlsx",
+      "summary": "Fila etiquetada COBRO_ALTO_DUPLICADO sin referencia: el monto reclamable es el de la propia fila.",
+      "rows": [
+        { "id": "T1", "date": "10/03/2026", "description": "COMPRA SCOTIABANK", "amount": -25000, "tipo_anomalia": "COBRO_ALTO_DUPLICADO" },
+        { "id": "P1", "date": "11/03/2026", "description": "COMPRA UBER TRIP", "amount": -7200 },
+        { "id": "P2", "date": "12/03/2026", "description": "PAGO CUENTA LUZ", "amount": -16000 }
+      ],
+      "expected": [
+        { "type": "duplicate_commission", "amount": 25000, "note": "etiqueta COBRO_ALTO_DUPLICADO del archivo" }
+      ]
+    },
+    {
+      "id": "scotiabank-03",
+      "name": "Scotiabank · CSV · FN: dos comisiones iguales con glosa ligeramente distinta",
+      "bank": "Scotiabank",
+      "format": "csv",
+      "file": "scotiabank-03.csv",
+      "summary": "Una sola venta en cuotas sin interés con dos comisiones idénticas de $9.500, una descrita con 'BANCO SCOTIABANK' y otra con 'SCOTIABANK'.",
+      "rows": [
+        { "id": "S1", "date": "02/03/2026", "description": "VENTA TC SCOTIABANK 3 CUOTAS SIN INTERES", "amount": -180000 },
+        { "id": "C1", "date": "02/03/2026", "description": "COMISION CREDITO SCOTIABANK", "amount": -9500 },
+        { "id": "C2", "date": "02/03/2026", "description": "COMISION CREDITO BANCO SCOTIABANK", "amount": -9500 },
+        { "id": "P1", "date": "06/03/2026", "description": "COMPRA SCOTIABANK", "amount": -13000 },
+        { "id": "P2", "date": "07/03/2026", "description": "PAGO CUENTA LUZ", "amount": -17000 }
+      ],
+      "expected": [
+        { "type": "duplicate_commission", "amount": 9500, "note": "segunda comisión idéntica de la misma operación" }
+      ]
+    },
+    {
+      "id": "scotiabank-04",
+      "name": "Scotiabank · CSV · FP: compra repetida legítima",
+      "bank": "Scotiabank",
+      "format": "csv",
+      "file": "scotiabank-04.csv",
+      "summary": "Dos compras legítimas de café ($3.900) con 2 días de diferencia.",
+      "rows": [
+        { "id": "P1", "date": "03/03/2026", "description": "COMPRA CAFE SINTETICO", "amount": -3900 },
+        { "id": "P2", "date": "05/03/2026", "description": "COMPRA CAFE SINTETICO", "amount": -3900 },
+        { "id": "P3", "date": "06/03/2026", "description": "COMPRA SCOTIABANK", "amount": -14000 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "security-01",
+      "name": "Banco Security · CSV · comisión repetida con cuotas + intereses",
+      "bank": "Banco Security",
+      "format": "csv",
+      "file": "security-01.csv",
+      "summary": "Venta en cuotas sin interés de Security con dos comisiones y un interés corriente del mismo mes.",
+      "rows": [
+        { "id": "S1", "date": "02/03/2026", "description": "VENTA TC SECURITY 6 CUOTAS SIN INTERES", "amount": -200000 },
+        { "id": "C1", "date": "02/03/2026", "description": "COMISION CREDITO SECURITY", "amount": -11000 },
+        { "id": "C2", "date": "02/03/2026", "description": "COMISION CREDITO SECURITY", "amount": -11000 },
+        { "id": "I1", "date": "10/03/2026", "description": "INTERES CORRIENTE SECURITY", "amount": -5500 },
+        { "id": "P1", "date": "12/03/2026", "description": "COMPRA SECURITY", "amount": -15000 },
+        { "id": "P2", "date": "13/03/2026", "description": "PAGO CUENTA AGUA", "amount": -14000 }
+      ],
+      "expected": [
+        { "type": "duplicate_commission", "amount": 11000, "note": "segunda comisión idéntica" },
+        { "type": "installment_error", "amount": 5500, "note": "interés cobrado en venta en 6 cuotas sin interés" }
+      ]
+    },
+    {
+      "id": "security-02",
+      "name": "Banco Security · PDF · cobro duplicado + cargo genérico",
+      "bank": "Banco Security",
+      "format": "pdf",
+      "file": "security-02.pdf",
+      "summary": "PDF sintético con dos compras iguales y un 'SERVICIO 9988'.",
+      "rows": [
+        { "id": "P1", "date": "03/03/2026", "description": "COMPRA SECURITY", "amount": -19000 },
+        { "id": "D1", "date": "04/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -18990 },
+        { "id": "D2", "date": "04/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -18990 },
+        { "id": "G1", "date": "05/03/2026", "description": "SERVICIO 9988", "amount": -5500 }
+      ],
+      "expected": [
+        { "type": "duplicate_charge", "amount": 18990, "note": "segundo cargo idéntico del mismo día" },
+        { "type": "unknown_charge", "amount": 5500, "note": "descriptor genérico SERVICIO 9988" }
+      ]
+    },
+    {
+      "id": "security-03",
+      "name": "Banco Security · XLSX · cartola limpia",
+      "bank": "Banco Security",
+      "format": "xlsx",
+      "file": "security-03.xlsx",
+      "summary": "Compras, utilidad y seguro sin patrones de anomalía: 0 hallazgos.",
+      "rows": [
+        { "id": "P1", "date": "03/03/2026", "description": "COMPRA SECURITY", "amount": -12000 },
+        { "id": "P2", "date": "04/03/2026", "description": "COMPRA UBER TRIP", "amount": -6800 },
+        { "id": "P3", "date": "05/03/2026", "description": "PAGO CUENTA LUZ", "amount": -21000 },
+        { "id": "P4", "date": "06/03/2026", "description": "SEGURO DE VIDA", "amount": -9500 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "security-04",
+      "name": "Banco Security · CSV · FP: claves de sistema legítimas",
+      "bank": "Banco Security",
+      "format": "csv",
+      "file": "security-04.csv",
+      "summary": "TRF, SERVICIO DE LUZ y CARGO POR EMISION legítimos detectados como cargos genéricos.",
+      "rows": [
+        { "id": "P1", "date": "03/03/2026", "description": "TRF 001234", "amount": -80000 },
+        { "id": "P2", "date": "04/03/2026", "description": "SERVICIO DE LUZ", "amount": -22000 },
+        { "id": "P3", "date": "05/03/2026", "description": "CARGO POR EMISION", "amount": -3500 },
+        { "id": "P4", "date": "06/03/2026", "description": "COMPRA SECURITY", "amount": -16000 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "falabella-01",
+      "name": "Banco Falabella · CSV · intereses en cuotas + comisión repetida",
+      "bank": "Banco Falabella",
+      "format": "csv",
+      "file": "falabella-01.csv",
+      "summary": "Venta en cuotas sin interés de Falabella con interés corriente y dos comisiones iguales.",
+      "rows": [
+        { "id": "S1", "date": "02/03/2026", "description": "VENTA TC FALABELLA 6 CUOTAS SIN INTERES", "amount": -240000 },
+        { "id": "C1", "date": "02/03/2026", "description": "COMISION CREDITO FALABELLA", "amount": -12000 },
+        { "id": "C2", "date": "02/03/2026", "description": "COMISION CREDITO FALABELLA", "amount": -12000 },
+        { "id": "I1", "date": "09/03/2026", "description": "INTERES CORRIENTE FALABELLA", "amount": -6900 },
+        { "id": "P1", "date": "12/03/2026", "description": "COMPRA FALABELLA", "amount": -25990 },
+        { "id": "P2", "date": "15/03/2026", "description": "COMPRA UBER EATS", "amount": -11900 }
+      ],
+      "expected": [
+        { "type": "installment_error", "amount": 6900, "note": "interés cobrado en venta en 6 cuotas sin interés" },
+        { "type": "duplicate_commission", "amount": 12000, "note": "segunda comisión idéntica" }
+      ]
+    },
+    {
+      "id": "falabella-02",
+      "name": "Banco Falabella · XLSX · cobro duplicado + cargo genérico",
+      "bank": "Banco Falabella",
+      "format": "xlsx",
+      "file": "falabella-02.xlsx",
+      "summary": "Dos compras iguales el mismo día y un cargo genérico digital.",
+      "rows": [
+        { "id": "D1", "date": "04/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -29990 },
+        { "id": "D2", "date": "04/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -29990 },
+        { "id": "G1", "date": "05/03/2026", "description": "CARGO SERVICIO DIGITAL", "amount": -4500 },
+        { "id": "P1", "date": "06/03/2026", "description": "COMPRA FALABELLA", "amount": -17990 }
+      ],
+      "expected": [
+        { "type": "duplicate_charge", "amount": 29990, "note": "segundo cargo idéntico del mismo día" },
+        { "type": "unknown_charge", "amount": 4500, "note": "descriptor genérico CARGO SERVICIO DIGITAL" }
+      ]
+    },
+    {
+      "id": "falabella-03",
+      "name": "Banco Falabella · CSV · cartola limpia",
+      "bank": "Banco Falabella",
+      "format": "csv",
+      "file": "falabella-03.csv",
+      "summary": "Netflix mensual, compras y mantención: 0 hallazgos.",
+      "rows": [
+        { "id": "P1", "date": "01/01/2026", "description": "PAGO AUTOMATICO NETFLIX", "amount": -8990 },
+        { "id": "P2", "date": "01/02/2026", "description": "PAGO AUTOMATICO NETFLIX", "amount": -8990 },
+        { "id": "P3", "date": "01/03/2026", "description": "PAGO AUTOMATICO NETFLIX", "amount": -8990 },
+        { "id": "P4", "date": "03/03/2026", "description": "COMPRA FALABELLA", "amount": -34990 },
+        { "id": "P5", "date": "04/03/2026", "description": "PAGO CUENTA LUZ", "amount": -18000 },
+        { "id": "P6", "date": "05/03/2026", "description": "MANTENCION MENSUAL", "amount": -9900 },
+        { "id": "P7", "date": "06/03/2026", "description": "COMPRA SHELL COMBUSTIBLE", "amount": -24000 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "falabella-04",
+      "name": "Banco Falabella · CSV · FP: comisiones legítimas con OP distinta",
+      "bank": "Banco Falabella",
+      "format": "csv",
+      "file": "falabella-04.csv",
+      "summary": "Dos comisiones legítimas de operaciones distintas (OP 2001/2002) del mismo monto.",
+      "rows": [
+        { "id": "C1", "date": "03/03/2026", "description": "COMISION CREDITO FALABELLA OP 2001", "amount": -9000 },
+        { "id": "C2", "date": "19/03/2026", "description": "COMISION CREDITO FALABELLA OP 2002", "amount": -9000 },
+        { "id": "P1", "date": "20/03/2026", "description": "COMPRA FALABELLA", "amount": -15000 },
+        { "id": "P2", "date": "21/03/2026", "description": "PAGO CUENTA AGUA", "amount": -15000 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "ripley-01",
+      "name": "Banco Ripley · CSV · comisión repetida + cobro duplicado",
+      "bank": "Banco Ripley",
+      "format": "csv",
+      "file": "ripley-01.csv",
+      "summary": "Dos comisiones iguales y dos compras iguales el mismo día.",
+      "rows": [
+        { "id": "P1", "date": "02/03/2026", "description": "COMPRA RIPLEY", "amount": -25000 },
+        { "id": "C1", "date": "03/03/2026", "description": "COMISION CREDITO RIPLEY", "amount": -7000 },
+        { "id": "C2", "date": "03/03/2026", "description": "COMISION CREDITO RIPLEY", "amount": -7000 },
+        { "id": "D1", "date": "05/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -14990 },
+        { "id": "D2", "date": "05/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -14990 },
+        { "id": "P2", "date": "06/03/2026", "description": "PAGO CUENTA LUZ", "amount": -19000 }
+      ],
+      "expected": [
+        { "type": "duplicate_commission", "amount": 7000, "note": "segunda comisión idéntica" },
+        { "type": "duplicate_charge", "amount": 14990, "note": "segundo cargo idéntico del mismo día" }
+      ]
+    },
+    {
+      "id": "ripley-02",
+      "name": "Banco Ripley · PDF · cobro duplicado + cargo genérico",
+      "bank": "Banco Ripley",
+      "format": "pdf",
+      "file": "ripley-02.pdf",
+      "summary": "PDF sintético con dos compras iguales y un 'COM 5678'.",
+      "rows": [
+        { "id": "P1", "date": "04/03/2026", "description": "COMPRA RIPLEY", "amount": -16000 },
+        { "id": "D1", "date": "05/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -11900 },
+        { "id": "D2", "date": "05/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -11900 },
+        { "id": "G1", "date": "06/03/2026", "description": "COM 5678", "amount": -2500 }
+      ],
+      "expected": [
+        { "type": "duplicate_charge", "amount": 11900, "note": "segundo cargo idéntico del mismo día" },
+        { "type": "unknown_charge", "amount": 2500, "note": "descriptor genérico COM 5678" }
+      ]
+    },
+    {
+      "id": "ripley-03",
+      "name": "Banco Ripley · CSV · cartola limpia con suscripción",
+      "bank": "Banco Ripley",
+      "format": "csv",
+      "file": "ripley-03.csv",
+      "summary": "Spotify mensual, compras, utilidad y mantención: 0 hallazgos.",
+      "rows": [
+        { "id": "P1", "date": "01/01/2026", "description": "PAGO AUTOMATICO SPOTIFY PREMIUM", "amount": -4990 },
+        { "id": "P2", "date": "01/02/2026", "description": "PAGO AUTOMATICO SPOTIFY PREMIUM", "amount": -4990 },
+        { "id": "P3", "date": "01/03/2026", "description": "PAGO AUTOMATICO SPOTIFY PREMIUM", "amount": -4990 },
+        { "id": "P4", "date": "03/03/2026", "description": "COMPRA RIPLEY", "amount": -34990 },
+        { "id": "P5", "date": "04/03/2026", "description": "COMPRA UBER TRIP", "amount": -6800 },
+        { "id": "P6", "date": "05/03/2026", "description": "PAGO CUENTA AGUA", "amount": -15400 },
+        { "id": "P7", "date": "06/03/2026", "description": "MANTENCION MENSUAL", "amount": -9900 },
+        { "id": "P8", "date": "07/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -12990 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "ripley-04",
+      "name": "Banco Ripley · CSV · FP: venta en cuotas sin comercio + interés del mismo mes",
+      "bank": "Banco Ripley",
+      "format": "csv",
+      "file": "ripley-04.csv",
+      "summary": "La venta en cuotas no trae comercio (merchantKey vacío) y el interés corriente corresponde a otra línea.",
+      "rows": [
+        { "id": "S1", "date": "03/03/2026", "description": "VENTA EN CUOTAS SIN INTERES", "amount": -100000 },
+        { "id": "I1", "date": "14/03/2026", "description": "INTERES CORRIENTE RIPLEY", "amount": -4800 },
+        { "id": "P1", "date": "16/03/2026", "description": "COMPRA RIPLEY", "amount": -12000 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "corpbanca-01",
+      "name": "CorpBanca · CSV · comisión triplicada + cargo genérico",
+      "bank": "CorpBanca",
+      "format": "csv",
+      "file": "corpbanca-01.csv",
+      "summary": "Tres comisiones iguales (2 sobran) y un 'COM 4321'.",
+      "rows": [
+        { "id": "C1", "date": "03/03/2026", "description": "COMISION CREDITO CORPBANCA", "amount": -6000 },
+        { "id": "C2", "date": "03/03/2026", "description": "COMISION CREDITO CORPBANCA", "amount": -6000 },
+        { "id": "C3", "date": "03/03/2026", "description": "COMISION CREDITO CORPBANCA", "amount": -6000 },
+        { "id": "G1", "date": "05/03/2026", "description": "COM 4321", "amount": -2000 },
+        { "id": "P1", "date": "06/03/2026", "description": "COMPRA CORPBANCA", "amount": -20000 },
+        { "id": "P2", "date": "07/03/2026", "description": "PAGO CUENTA LUZ", "amount": -17000 }
+      ],
+      "expected": [
+        { "type": "duplicate_commission", "amount": 12000, "note": "2 cobros extra de comisión de $6.000" },
+        { "type": "unknown_charge", "amount": 2000, "note": "descriptor genérico COM 4321" }
+      ]
+    },
+    {
+      "id": "corpbanca-02",
+      "name": "CorpBanca · XLSX · cargo incorrecto etiquetado + cobro duplicado",
+      "bank": "CorpBanca",
+      "format": "xlsx",
+      "file": "corpbanca-02.xlsx",
+      "summary": "Fila COBRO_INCORRECTO con motivo y dos compras iguales el mismo día.",
+      "rows": [
+        { "id": "X1", "date": "05/03/2026", "description": "CARGO SERVICIO DIGITAL", "amount": -12500, "tipo_anomalia": "COBRO_INCORRECTO", "motivo_reclamo": "Cargo no reconocido por el cliente" },
+        { "id": "D1", "date": "07/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -8990 },
+        { "id": "D2", "date": "07/03/2026", "description": "COMPRA FARMACIA AHUMADA", "amount": -8990 },
+        { "id": "P1", "date": "08/03/2026", "description": "COMPRA CORPBANCA", "amount": -15000 }
+      ],
+      "expected": [
+        { "type": "incorrect_charge", "amount": 12500, "note": "etiqueta COBRO_INCORRECTO del archivo" },
+        { "type": "duplicate_charge", "amount": 8990, "note": "segundo cargo idéntico del mismo día" }
+      ]
+    },
+    {
+      "id": "corpbanca-03",
+      "name": "CorpBanca · CSV · cartola limpia",
+      "bank": "CorpBanca",
+      "format": "csv",
+      "file": "corpbanca-03.csv",
+      "summary": "Compras, utilidad y seguro sin patrones de anomalía: 0 hallazgos.",
+      "rows": [
+        { "id": "P1", "date": "03/03/2026", "description": "COMPRA CORPBANCA", "amount": -14000 },
+        { "id": "P2", "date": "04/03/2026", "description": "COMPRA UBER TRIP", "amount": -7200 },
+        { "id": "P3", "date": "05/03/2026", "description": "PAGO CUENTA LUZ", "amount": -21000 },
+        { "id": "P4", "date": "06/03/2026", "description": "SEGURO DE VIDA", "amount": -12500 },
+        { "id": "P5", "date": "07/03/2026", "description": "COMPRA SHELL COMBUSTIBLE", "amount": -23000 }
+      ],
+      "expected": []
+    },
+    {
+      "id": "corpbanca-04",
+      "name": "CorpBanca · CSV · FP: colisión de merchantKey en transferencias a distintos beneficiarios",
+      "bank": "CorpBanca",
+      "format": "csv",
+      "file": "corpbanca-04.csv",
+      "summary": "Dos transferencias legítimas a clientes sintéticos distintos, mismo monto y mismo día; los primeros 3 tokens del merchantKey coinciden.",
+      "rows": [
+        { "id": "T1", "date": "05/03/2026", "description": "TRANSFERENCIA BANCARIA ONLINE CLIENTE SINTETICO UNO", "amount": -45000 },
+        { "id": "T2", "date": "05/03/2026", "description": "TRANSFERENCIA BANCARIA ONLINE CLIENTE SINTETICO DOS", "amount": -45000 },
+        { "id": "P1", "date": "06/03/2026", "description": "COMPRA CORPBANCA", "amount": -15000 },
+        { "id": "P2", "date": "07/03/2026", "description": "PAGO CUENTA LUZ", "amount": -18000 }
+      ],
+      "expected": []
+    }
+  ]
+}

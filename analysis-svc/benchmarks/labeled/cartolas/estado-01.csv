@@ -1,0 +1,6 @@
+id_transaccion,fecha,descripcion,monto,tipo_anomalia,id_transaccion_referencia,motivo_reclamo
+T1,04/03/2026,COMPRA TIENDA SINTETICA,-30000,COBRO_DOBLE,T2,
+T2,04/03/2026,COMPRA TIENDA SINTETICA,-30000,,,
+X1,06/03/2026,CARGO SERVICIO DIGITAL,-7500,COBRO_INCORRECTO,,Cargo no reconocido por el cliente
+P1,07/03/2026,COMPRA BANCO ESTADO,-14000,,,
+P2,08/03/2026,COMPRA UBER TRIP,-6800,,,
