@@ -1,6 +1,24 @@
 import type { ParsedTransaction } from '../../domain/analysis-result.types.js'
 import { BANKS } from './parser-constants.js'
 
+type ExcelJSWorkbook = typeof import('exceljs')['Workbook']
+
+interface ExcelJSNamespace {
+  Workbook?: ExcelJSWorkbook
+  default?: { Workbook?: ExcelJSWorkbook }
+}
+
+// exceljs es CJS: bajo Node ESM `import()` deja `Workbook` solo en `.default`
+// (module.exports), mientras que bundlers/test runners pueden exponerlo en la
+// raíz del namespace. Aceptamos ambas formas explícitamente.
+export function resolveExcelJSWorkbook(namespace: ExcelJSNamespace): ExcelJSWorkbook {
+  const candidate = typeof namespace.Workbook === 'function' ? namespace : namespace.default
+  if (typeof candidate?.Workbook !== 'function') {
+    throw new Error('No se pudo resolver Workbook desde el módulo exceljs.')
+  }
+  return candidate.Workbook
+}
+
 function sanitizeDescription(str: string): string {
   return str.replace(/[<>&"']/g, '').trim()
 }
@@ -83,9 +101,8 @@ export async function parseExcelFile(buffer: ArrayBuffer): Promise<ParsedTransac
 
   // exceljs es un paquete CJS: bajo Node ESM el namespace de `import()` expone la
   // librería en `.default`, no en la raíz (ahí `ExcelJS.Workbook` es undefined).
-  const exceljsNamespace = await import('exceljs')
-  const ExcelJS = exceljsNamespace.default ?? exceljsNamespace
-  const workbook = new ExcelJS.Workbook()
+  const ExcelJSWorkbook = resolveExcelJSWorkbook(await import('exceljs'))
+  const workbook = new ExcelJSWorkbook()
   await workbook.xlsx.load(buffer as unknown as ArrayBuffer)
 
   const worksheet = workbook.worksheets[0]
