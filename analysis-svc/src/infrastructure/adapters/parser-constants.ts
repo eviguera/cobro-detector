@@ -38,6 +38,7 @@ export const SEVERITY: Record<string, { label: string; color: string; badgeStyle
 
 // Anomaly types
 export const ANOMALY_TYPES: Record<string, string> = {
+  duplicate_charge: 'Cobro duplicado',
   duplicate_commission: 'Comisión duplicada',
   installment_error: 'Error en cuotas',
   unknown_charge: 'Cargo no reconocido',
