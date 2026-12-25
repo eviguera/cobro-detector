@@ -97,7 +97,9 @@ export class MercadoPagoGatewayAdapter implements PaymentGateway {
     let bodyRequestId = ''
     try {
       const body = JSON.parse(rawBody)
-      dataId = body?.data?.id ?? ''
+      // Estándar MercadoPago: si data.id es alfanumérico se firma en minúsculas.
+      // Los IDs numéricos (caso habitual) no cambian.
+      dataId = String(body?.data?.id ?? '').toLowerCase()
       bodyRequestId = body?.['request-id'] ?? ''
     } catch {
       return false
@@ -110,11 +112,18 @@ export class MercadoPagoGatewayAdapter implements PaymentGateway {
     const hmac = crypto.createHmac('sha256', secret).update(manifest).digest('hex')
     const provided = Buffer.from(hashValue, 'utf8')
     const expected = Buffer.from(hmac, 'utf8')
+    // Longitudes distintas no pasan por timingSafeEqual (lanza): se rechazan antes.
     if (provided.length !== expected.length) return false
     return crypto.timingSafeEqual(provided, expected)
   }
 
-  async getPaymentStatus(paymentId: string): Promise<{ status: string; statusDetail?: string; externalRef?: string }> {
+  async getPaymentStatus(paymentId: string): Promise<{
+    status: string
+    statusDetail?: string
+    externalRef?: string
+    transactionAmount?: number
+    currencyId?: string
+  }> {
     const client = getMPClient()
     const paymentClient = new Payment(client)
     const payment = await paymentClient.get({ id: paymentId })
@@ -122,6 +131,8 @@ export class MercadoPagoGatewayAdapter implements PaymentGateway {
       status: payment.status ?? 'unknown',
       statusDetail: payment.status_detail,
       externalRef: payment.external_reference,
+      transactionAmount: payment.transaction_amount,
+      currencyId: payment.currency_id,
     }
   }
 }

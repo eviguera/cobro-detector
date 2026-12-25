@@ -22,5 +22,13 @@ export interface PaymentGateway {
  */
 verifyWebhook(signature: string, body: string, requestId?: string): boolean
 
-  getPaymentStatus(paymentId: string): Promise<{ status: string; statusDetail?: string; externalRef?: string }>
+  getPaymentStatus(paymentId: string): Promise<{
+    status: string
+    statusDetail?: string
+    externalRef?: string
+    /** Monto informado por MercadoPago (cuando el gateway lo entrega). */
+    transactionAmount?: number
+    /** Moneda informada por MercadoPago (CLP para Chile). */
+    currencyId?: string
+  }>
 }

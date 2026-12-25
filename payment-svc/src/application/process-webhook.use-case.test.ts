@@ -553,9 +553,20 @@ describe('ProcessWebhookUseCase', () => {
   })
 
   // Regresión: dos webhooks concurrentes leían 'pending' y ambos acreditaban.
-  it('no acredita si otro webhook ya ganó la carrera (CAS sin filas afectadas)', async () => {
+  // El perdedor del CAS encuentra la orden ya 'paid' (la acreditó el ganador):
+  // no reacredita y responde 200.
+  it('no acredita si otro webhook ya ganó la carrera (CAS sin filas afectadas, orden ya paid)', async () => {
     const orderRepo = mockOrderRepository()
-    const confirmPaid = vi.fn().mockResolvedValue(false)
+    const confirmPaid = vi.fn().mockImplementation(async () => {
+      orderRepo.setOrder({
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        user_id: 'user-1',
+        credits_purchased: 5,
+        status: 'paid',
+        plan: 'plus',
+      })
+      return false
+    })
     orderRepo.confirmPaid = confirmPaid
     const creditRepo = mockCreditRepository()
     const useCase = new ProcessWebhookUseCase(
