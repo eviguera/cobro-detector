@@ -34,7 +34,7 @@ export class CreatePaymentUseCase {
       return { order, message: 'Plan de éxito activado. Se cobrará el 20% de lo recuperado.' }
     }
 
-    const { initPoint, sandboxInitPoint } = await this.paymentGateway.createPreference({
+    const { id: preferenceId, initPoint, sandboxInitPoint } = await this.paymentGateway.createPreference({
       items: [{
         id: params.planKey,
         title: `CobroDetector · Plan ${plan.name}`,
@@ -53,9 +53,21 @@ export class CreatePaymentUseCase {
       appUrl: params.appUrl,
     })
 
-    await this.orderRepo.updateStatus(order.id, { mp_preference_id: initPoint === sandboxInitPoint ? undefined : initPoint })
+    // Guardar el ID real de la preferencia (antes se guardaba initPoint).
+    await this.orderRepo.updateStatus(order.id, { mp_preference_id: preferenceId })
 
-    return { orderId: order.id, preferenceId: initPoint === sandboxInitPoint ? initPoint : initPoint, initPoint, sandboxInitPoint }
+    // Contrato camelCase (payment-svc) + alias snake_case que consume el
+    // frontend actual (`pref.init_point` / `result.init_point`): sin los alias
+    // el checkout y el paywall no redirigían a MercadoPago.
+    return {
+      orderId: order.id,
+      preferenceId,
+      preference_id: preferenceId,
+      initPoint,
+      init_point: initPoint,
+      sandboxInitPoint,
+      sandbox_init_point: sandboxInitPoint,
+    }
   }
 }
 
@@ -97,6 +109,7 @@ export class CreateUnlockPaymentUseCase {
       appUrl: params.appUrl,
     })
 
-    return { initPoint, sandboxInitPoint, amount }
+    // Alias snake_case requeridos por `PaywallButton` (`result.init_point`).
+    return { initPoint, init_point: initPoint, sandboxInitPoint, sandbox_init_point: sandboxInitPoint, amount }
   }
 }
