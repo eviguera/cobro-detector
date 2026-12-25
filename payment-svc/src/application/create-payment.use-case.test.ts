@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CreatePaymentUseCase } from './create-payment.use-case.js'
+import { CreatePaymentUseCase, CreateUnlockPaymentUseCase } from './create-payment.use-case.js'
 import type { PaymentGateway } from '../domain/ports/payment-gateway.port'
 import type { OrderRepository } from '../domain/ports/order-repository.port'
 import type { CreditRepository } from '../domain/ports/credit.repository.port'
@@ -175,7 +175,66 @@ describe('CreatePaymentUseCase', () => {
     await useCase.execute(baseParams)
 
     expect(orderRepo.updateStatus).toHaveBeenCalledWith('order-1', {
-      mp_preference_id: 'https://mercadopago.com/init/123',
+      mp_preference_id: 'pref-123',
     })
+  })
+
+  it('devuelve el id real de la preferencia y alias snake_case para el frontend', async () => {
+    const orderRepo = mockOrderRepository()
+    const paymentGateway = mockPaymentGateway()
+    const useCase = new CreatePaymentUseCase(
+      paymentGateway,
+      orderRepo,
+      mockCreditRepository(),
+    )
+
+    const result = await useCase.execute(baseParams)
+
+    expect(result).toMatchObject({
+      orderId: 'order-1',
+      preferenceId: 'pref-123',
+      preference_id: 'pref-123',
+      initPoint: 'https://mercadopago.com/init/123',
+      init_point: 'https://mercadopago.com/init/123',
+      sandboxInitPoint: 'https://sandbox.mercadopago.com/init/123',
+      sandbox_init_point: 'https://sandbox.mercadopago.com/init/123',
+    })
+  })
+})
+
+describe('CreateUnlockPaymentUseCase', () => {
+  const unlockParams = {
+    userId: 'user-1',
+    userEmail: 'test@example.com',
+    userName: 'Test User',
+    analysisId: '123e4567-e89b-12d3-a456-426614174000',
+    analysisFileName: 'estado-cuenta.pdf',
+    recoverableAmount: 50000,
+    appUrl: 'https://cobrodetector.cl',
+  }
+
+  it('devuelve initPoint camelCase y alias snake_case para el paywall', async () => {
+    const paymentGateway = mockPaymentGateway()
+    const useCase = new CreateUnlockPaymentUseCase(paymentGateway)
+
+    const result = await useCase.execute(unlockParams)
+
+    expect(result).toMatchObject({
+      amount: 10000,
+      initPoint: 'https://mercadopago.com/init/123',
+      init_point: 'https://mercadopago.com/init/123',
+      sandboxInitPoint: 'https://sandbox.mercadopago.com/init/123',
+      sandbox_init_point: 'https://sandbox.mercadopago.com/init/123',
+    })
+  })
+
+  it('no crea preferencia y devuelve unlocked cuando el monto a cobrar es 0', async () => {
+    const paymentGateway = mockPaymentGateway()
+    const useCase = new CreateUnlockPaymentUseCase(paymentGateway)
+
+    const result = await useCase.execute({ ...unlockParams, recoverableAmount: 0 })
+
+    expect(result).toEqual({ unlocked: true })
+    expect(paymentGateway.createPreference).not.toHaveBeenCalled()
   })
 })

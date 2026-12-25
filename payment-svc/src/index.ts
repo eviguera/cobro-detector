@@ -11,32 +11,7 @@ import { registerSecurityHeaders } from './infrastructure/http/security-headers.
 import { BODY_LIMIT_BYTES } from './infrastructure/http/limits.js'
 import { ProcessMetrics, registerProcessMetrics } from './infrastructure/http/metrics.js'
 import { metricsRoutes } from './infrastructure/http/metrics-route.js'
-
-function validateStartupEnv(): void {
-  const isProd = process.env.NODE_ENV === 'production'
-  const missing: string[] = []
-  if (!process.env.SUPABASE_URL) missing.push('SUPABASE_URL')
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) missing.push('SUPABASE_SERVICE_ROLE_KEY')
-
-  if (isProd && missing.length > 0) {
-     
-    console.error(`[payment-svc] Faltan variables críticas en producción: ${missing.join(', ')}`)
-    process.exit(1)
-  }
-  if (!isProd && missing.length > 0) {
-     
-    console.warn(`[payment-svc] Variables no configuradas (modo dev): ${missing.join(', ')}`)
-  }
-  if (isProd && !(process.env.CORS_ORIGINS || '').trim()) {
-     
-    console.error('[payment-svc] CORS_ORIGINS es requerido en producción')
-    process.exit(1)
-  }
-  if (isProd && !process.env.SENTRY_DSN) {
-     
-    console.warn('[payment-svc] SENTRY_DSN no configurado en producción: sin monitoreo de errores')
-  }
-}
+import { validateStartupEnv } from './startup-env.js'
 
 validateStartupEnv()
 
