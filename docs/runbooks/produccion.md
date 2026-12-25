@@ -662,6 +662,186 @@ const redisUrl = process.env.REDIS_URL ?? 'redis://localhost:6379'
 8. **Evaluar que `/health` devuelva 503 cuando `degraded`** (hoy `api-svc/src/routes/health.ts` línea 23 solo devuelve 503 cuando `overall === 'down'`), coordinado con `pagos-plataforma` por el impacto en checks/monitoreo existentes.
 9. **Monitoreo continuo con `scripts/prod-smoke.sh`** desde cron/automatización de CTO: sale con código 1 si algún check falla y reporta PASS/FAIL/SKIP por pieza.
 
+### 11.1 Plan de remediación: qué hay hoy y qué falta para dejar producción operativa
+
+**Activos hoy (verificado):**
+- **Frontend:** `https://project-qtyiz.vercel.app` — proyecto Vercel `cobro-detector` (`prj_fdK5ePHSjJddkoD1p88W1yFYifva`, Root Directory `frontend`).
+- **API:** `https://api-svc-ten.vercel.app` — proyecto Vercel `api-svc` (`prj_e9oYa3XSdruyzWvIAr2o2JoFvBvg`, Root Directory `api-svc`).
+
+**Faltantes en producción:** `analysis-svc` HTTP, `analysis-svc` worker (`dist/worker.js`), `payment-svc`, `notification-svc`, `admin-svc` y Redis. No existen deployments de estas piezas (ver §7).
+
+| Pieza | URL pública actual | Estado | Qué falta | Recomendación |
+|---|---|---|---|---|
+| Frontend (`frontend/`) | `https://project-qtyiz.vercel.app` | **Activo** — `GET /` 200, `/login` 200, `/dashboard` 307 → `/login`. | `CORS_ORIGINS` en `api-svc` para que el navegador pueda llamarla; `NEXT_PUBLIC_APP_URL` correcto; dominio custom opcional. | Usar `https://project-qtyiz.vercel.app` como URL pública. Actualizar `NEXT_PUBLIC_APP_URL` (hoy apunta al deployment muerto `https://cobro-detector-hv0hlflqo-evigueras-projects.vercel.app`, 404). Agregar dominio custom al proyecto `cobro-detector` previa aprobación del dueño/CTO. |
+| `api-svc` | `https://api-svc-ten.vercel.app` | **Activo** — `GET /` 200; `/health` 200 (`degraded` ~7.3 s a las 16:06–16:20Z; `ok` ~0.43 s a las 16:23:21Z); `POST /v1/verify` 401 `{"authenticated":false}` con clave inválida. | `CORS_ORIGINS` (ausente → default `http://localhost:3000`, `http://127.0.0.1:3000`); `SENTRY_DSN` (ausente → sin Sentry). | Definir `CORS_ORIGINS` con el origen público exacto del frontend (`https://project-qtyiz.vercel.app` y, cuando exista, el dominio custom, separados por coma). Definir `SENTRY_DSN`. Mantener `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`. |
+| `analysis-svc` (HTTP) | No tiene URL pública (sondeo `https://analysis-svc-ten.vercel.app/health` → 404). | **No desplegado en producción.** Solo Docker/compose local (`3001`). | Despliegue del servicio HTTP, Redis TCP accesible y envs (`REDIS_URL`, `SUPABASE_*`, `GROQ_API_KEY`, `ANALYSIS_KEY_ENCRYPTION_KEY`, etc.). Definir `NEXT_PUBLIC_ANALYSIS_SVC_URL` en el frontend. | Decidir con CTO/dueño si se despliega. Si sí: desplegar `analysis-svc` (Vercel u otro host), crear Redis TCP alcanzable y configurar `REDIS_URL` y las envs listadas en §11.2. Si no: deshabilitar/ocultar las rutas de análisis para no mostrar funciones rotas. |
+| `analysis-svc` (worker) | No tiene URL pública. | **No desplegado en producción.** Solo `docker-compose.yml` local, servicio `analysis-worker` (`node --env-file-if-exists=.env dist/worker.js`). | Host de proceso persistente (contenedor/worker) con la misma imagen, `REDIS_URL` TCP y las mismas envs de Supabase/IA/Storage que el HTTP. | Desplegar `dist/worker.js` en un host de contenedores o proceso persistente junto al Redis TCP. Sin worker, los jobs de análisis encolados no se procesan. |
+| `payment-svc` | No tiene URL pública (sondeo `https://payment-svc-ten.vercel.app/health` → 404). | **No desplegado en producción.** Solo Docker/compose local (`3002`). | Despliegue + envs de Supabase/MercadoPago (`MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`, etc.) + `PAYMENT_SVC_PUBLIC_URL` + `NEXT_PUBLIC_PAYMENT_SVC_URL` en frontend. | Si se habilita el pago, desplegar `payment-svc`, configurar webhook público de MercadoPago y `NEXT_PUBLIC_PAYMENT_SVC_URL` en `cobro-detector`. Si no se habilita, ocultar/deshabilitar checkout, planes y unlock. |
+| `notification-svc` | No tiene URL pública (sondeo `https://notification-svc-ten.vercel.app/health` → 404). | **No desplegado en producción.** Solo Docker/compose local (`3003`). | Despliegue + envs `RESEND_API_KEY`, `FROM_EMAIL`, `CRON_SECRET`, `NEXT_PUBLIC_APP_URL` (y Supabase). | Desplegar si se quieren notificaciones/recordatorios, o mantener deshabilitado y no exponer esas funciones. |
+| `admin-svc` | No tiene URL pública (sondeo `https://admin-svc-ten.vercel.app/health` → 404). | **No desplegado en producción.** Solo Docker/compose local (`3005`). | Despliegue + envs Supabase (y `CORS_ORIGINS`), definir `NEXT_PUBLIC_ADMIN_SVC_URL` en frontend. | Desplegar si se usará el panel admin; mientras tanto las rutas admin del frontend devuelven 404 al llamar a `api-svc`. |
+| Redis | No tiene URL pública. | **No desplegado en producción.** Solo `docker-compose.yml` local (`redis:7-alpine`, `6379`). Upstash REST del frontend no sirve para `analysis-svc`. | Un Redis TCP accesible con `REDIS_URL` para `analysis-svc` HTTP y worker. | Provisionar Redis TCP gestionado o contenedor, configurar `REDIS_URL` en el HTTP y worker de `analysis-svc`, y verificar la cola con un análisis de prueba. |
+
+**Conclusión operativa:** solo el frontend y `api-svc` están públicos. Análisis, pagos y admin están rotos desde el frontend porque `analysis-svc`, `payment-svc` y `admin-svc` no están desplegados y sus URLs no están configuradas (§11.3). CORS bloquea además las llamadas del navegador a `api-svc` hasta definir `CORS_ORIGINS`.
+
+### 11.2 Variables de entorno requeridas por pieza (solo nombres, nunca valores)
+
+No se listan valores. La tabla de filas actuales de Vercel está en §8. Los nombres se tomaron de `.env.example` de cada paquete, `docker-compose.yml`, `frontend/.env.example` y `.env.example` de la raíz, y se contrastaron con los `process.env.*` del código.
+
+- **Frontend (`cobro-detector`):**
+  - Supabase/Auth: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_JWT_SECRET`.
+  - URLs de servicios: `NEXT_PUBLIC_API_URL` (definido en `frontend/vercel.json` = `https://api-svc-ten.vercel.app`), `NEXT_PUBLIC_ANALYSIS_SVC_URL`, `NEXT_PUBLIC_PAYMENT_SVC_URL`, `NEXT_PUBLIC_ADMIN_SVC_URL`, `NEXT_PUBLIC_AUTH_SVC_URL`. **Verificado en `frontend/src/infrastructure/http/client.ts` línea 5:** el código lee `NEXT_PUBLIC_AUTH_SVC_URL`; los `.env.example` usan `NEXT_PUBLIC_AUTH_API_URL`, nombre que el código **no** lee.
+  - App/pago: `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY`, `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`, `ADMIN_SERVICE_URL`, `GROQ_API_KEY`.
+  - Storage: `NEXT_PUBLIC_STORAGE_DRIVER`, `STORAGE_DRIVER`, `NEXT_PUBLIC_STORAGE_URL_TTL_SECONDS`, `ANALYSIS_KEY_ENCRYPTION_KEY`, `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `NEXT_PUBLIC_S3_ENDPOINT`, `S3_AUTO_CREATE_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_REGION`.
+  - Rate limit/monitoreo/analytics: `UPSTASH_REDIS_URL`, `UPSTASH_REDIS_TOKEN`, `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_POSTHOG_SESSION_REPLAY`, `LOG_LEVEL`.
+  - **Faltan hoy en Vercel `cobro-detector`:** `NEXT_PUBLIC_ANALYSIS_SVC_URL`, `NEXT_PUBLIC_PAYMENT_SVC_URL`, `NEXT_PUBLIC_ADMIN_SVC_URL`, `NEXT_PUBLIC_AUTH_SVC_URL`, `NEXT_PUBLIC_STORAGE_DRIVER`, `ANALYSIS_KEY_ENCRYPTION_KEY`, `RESEND_API_KEY` (y `NEXT_PUBLIC_API_URL`, que se aporta por `frontend/vercel.json`). `ANALYSIS_KEY_ENCRYPTION_KEY` es la KEK compartida entre el servidor del frontend y `analysis-svc` para envelope encryption; el repo indica que debe ser la misma en ambos.
+- **`api-svc`:**
+  - Obligatorias para arranque (`validateStartupEnv`, `api-svc/src/index.ts` líneas 16–28): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (el cliente acepta `SUPABASE_SECRET_KEY` como fallback en `supabase-client.ts` línea 4).
+  - Usadas/opcionales: `CORS_ORIGINS` (si falta en producción, línea 33 registra error y, sin `VERCEL`, sale con `process.exit(1)`; en Vercel arranca igual y aplica default localhost), `SENTRY_DSN` (líneas 38–41 y 48–54), `SUPABASE_JWT_SECRET` (fallback `JWT_SECRET`, `api-svc/src/security/supabase-jwt.ts` línea 244), `PORT` (default `3004`, línea 103; solo se usa en `app.listen` cuando `!process.env.VERCEL`), `LOG_LEVEL`, `METRICS_TOKEN`, `NODE_ENV`. `APP_URL` aparece en `api-svc/.env.example` pero no se lee en `api-svc/src` (verificado con `grep process.env`).
+  - Estado actual en Vercel: solo `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`. Faltan `CORS_ORIGINS` y `SENTRY_DSN` (y `SUPABASE_JWT_SECRET`/`JWT_SECRET` no está definido; el código `getJwtSecret()` devuelve `null` si ambos faltan y falla cerrado).
+- **`analysis-svc` HTTP y `analysis-worker`:**
+  - De `analysis-svc/.env.example` y `docker-compose.yml`: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `SUPABASE_JWT_SECRET` (o `JWT_SECRET`), `GROQ_API_KEY`, `PORT` (`3001`), `REDIS_URL`, `QUEUE_MAX_ATTEMPTS`, `QUEUE_STALE_SECONDS`, `QUEUE_REAP_INTERVAL_SECONDS`, `QUEUE_POLL_INTERVAL_MS`, `QUEUE_HARD_SHUTDOWN_SECONDS`, `CORS_ORIGINS` (HTTP), `SENTRY_DSN`, `STORAGE_DRIVER`, `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `ANALYSIS_KEY_ENCRYPTION_KEY`, `LOG_LEVEL`, `METRICS_TOKEN`.
+  - `docker-compose.yml` además pasa a HTTP y/o worker: `NODE_ENV`, `SENTRY_DSN`, `S3_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_REGION`.
+  - El worker (`dist/worker.js`) requiere especialmente `REDIS_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ANALYSIS_KEY_ENCRYPTION_KEY`, `GROQ_API_KEY` y storage (`STORAGE_DRIVER` y `S3_*` si aplica); no necesita `PORT` ni `CORS_ORIGINS`.
+- **`payment-svc`:**
+  - De `payment-svc/.env.example`: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`, `MERCADOPAGO_PUBLIC_KEY`, `PORT` (`3002`), `LOG_LEVEL`, `METRICS_TOKEN`.
+  - De `docker-compose.yml`/código: `SUPABASE_JWT_SECRET` (o `JWT_SECRET`), `CORS_ORIGINS`, `SENTRY_DSN`, `NODE_ENV`, `NEXT_PUBLIC_MERCADOPAGO_PUBLIC_KEY`, `PAYMENT_SERVICE_URL`, `PAYMENT_SVC_PUBLIC_URL`, `NEXT_PUBLIC_APP_URL`.
+- **`notification-svc`:**
+  - De `notification-svc/.env.example`: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `PORT` (`3003`), `CRON_SECRET`, `NEXT_PUBLIC_APP_URL`, `LOG_LEVEL`, `METRICS_TOKEN`.
+  - De `docker-compose.yml`/código: `SUPABASE_JWT_SECRET` (o `JWT_SECRET`), `CORS_ORIGINS`, `SENTRY_DSN`, `NODE_ENV`, `FROM_EMAIL`.
+- **`admin-svc`:**
+  - De `admin-svc/.env.example`: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `PORT` (`3005`), `LOG_LEVEL`, `METRICS_TOKEN`, `ADMIN_METRICS_CACHE_TTL_MS` (default `30000`).
+  - De `docker-compose.yml`/código: `SUPABASE_JWT_SECRET` (o `JWT_SECRET`), `CORS_ORIGINS`, `SENTRY_DSN`, `NODE_ENV`.
+- **Redis:** `REDIS_URL` (TCP para `analysis-svc`/worker, `ioredis`); `UPSTASH_REDIS_URL` y `UPSTASH_REDIS_TOKEN` (solo rate-limit REST del frontend).
+
+### 11.3 Causa raíz de los 404 en `/v1/analyze`, `/v1/preferences` y `/v1/metrics` de `api-svc`
+
+**1) Versión desplegada de `api-svc`.** Al inicio de la verificación, el último deploy de producción era `dpl_8pCFH8EHj8Nt5HEsxyjQBLjCDD8q` (proyecto `prj_e9oYa3XSdruyzWvIAr2o2JoFvBvg`, alias `api-svc-ten.vercel.app`), `READY`, creado `2026-12-15T01:50:11Z`, `gitSource` con `sha` `32cc06464e98759b8579185ac6d6cc63b249d4c7`:
+
+```console
+$ vercel api /v13/deployments/dpl_8pCFH8EHj8Nt5HEsxyjQBLjCDD8q --scope evigueras-projects | python3 -c "import sys,json; d=json.load(sys.stdin); print('id',d.get('id')); print('url',d.get('url')); print('readyState',d.get('readyState')); print('created',d.get('created')); print('gitSource',d.get('gitSource')); print('meta.githubCommitSha',(d.get('meta') or {}).get('githubCommitSha')); print('projectId',d.get('projectId')); print('target',d.get('target'))"
+id dpl_8pCFH8EHj8Nt5HEsxyjQBLjCDD8q
+url api-80ntii3ln-evigueras-projects.vercel.app
+readyState READY
+created None
+gitSource {'ref': 'main', 'repoId': 1224093245, 'sha': '32cc06464e98759b8579185ac6d6cc63b249d4c7', 'type': 'github', 'prId': None}
+meta.githubCommitSha 32cc06464e98759b8579185ac6d6cc63b249d4c7
+projectId prj_e9oYa3XSdruyzWvIAr2o2JoFvBvg
+target production
+```
+
+Durante la re-verificación se creó un deploy nuevo de producción (`dpl_BduwbsxWWfZLqzYNRvPfNKDq6v15`, `api-p7gllby95-evigueras-projects.vercel.app`, creado `2026-12-25T16:17:55.187Z` según `/v6/deployments`, SHA `582c6d1fcc10413b8734a4ce19afe0458c1952ca`; `meta.githubCommitSha` igual al `gitSource.sha`). La diferencia entre `32cc064` y `582c6d1` solo toca `analysis-svc/src/infrastructure/adapters/parser.ts` y sus tests (`git diff --stat 32cc064..582c6d1`), por lo que `api-svc` es funcionalmente igual.
+
+```console
+$ vercel api /v13/deployments/dpl_BduwbsxWWfZLqzYNRvPfNKDq6v15 --scope evigueras-projects | python3 -c "import sys,json; d=json.load(sys.stdin); print('id',d.get('id')); print('url',d.get('url')); print('readyState',d.get('readyState')); print('created',d.get('created')); print('gitSource',d.get('gitSource')); print('meta.githubCommitSha',(d.get('meta') or {}).get('githubCommitSha')); print('projectId',d.get('projectId')); print('target',d.get('target'))"
+id dpl_BduwbsxWWfZLqzYNRvPfNKDq6v15
+url api-p7gllby95-evigueras-projects.vercel.app
+readyState READY
+created None
+gitSource {'ref': 'main', 'repoId': 1224093245, 'sha': '582c6d1fcc10413b8734a4ce19afe0458c1952ca', 'type': 'github', 'prId': None}
+meta.githubCommitSha 582c6d1fcc10413b8734a4ce19afe0458c1952ca
+projectId prj_e9oYa3XSdruyzWvIAr2o2JoFvBvg
+target production
+```
+
+**2) `api-svc` no es un gateway/proxy.** En `32cc064` y en `origin/main` (`582c6d1`), `api-svc/src/index.ts` solo registra:
+- `healthRoutes` (línea 87), `authRoutes` (línea 88) y `metricsRoutes` (línea 89), además de middleware (`cors` línea 75, `rateLimit` línea 81, seguridad/logging/errores líneas 62–65).
+- `api-svc/src/routes/auth.ts`: `POST /v1/verify` (línea 20) y `GET /v1/keys/:userId` (línea 42).
+- `api-svc/src/routes/health.ts`: `GET /` (línea 5) y `GET /health` (línea 9).
+- `api-svc/src/infrastructure/http/metrics-route.ts`: `GET /metrics` (línea 30; devuelve 404 si `METRICS_TOKEN` está vacío).
+- No hay más rutas registradas:
+
+```console
+$ grep -rnE "app\.(get|post|put|delete|patch)\(" api-svc/src/routes/
+api-svc/src/routes/health.ts:5:  app.get('/', async () => {
+api-svc/src/routes/health.ts:9:  app.get('/health', async (request, reply) => {
+api-svc/src/routes/auth.ts:20:  app.post('/v1/verify', {
+api-svc/src/routes/auth.ts:42:  app.get('/v1/keys/:userId', async (request, reply) => {
+```
+
+- `api-svc/vercel.json` solo contiene `framework`, `buildCommand` e `installCommand` — **sin `routes`, `rewrites` ni proxies**:
+
+```json
+{
+  "framework": "fastify",
+  "buildCommand": "npm run build",
+  "installCommand": "npm install"
+}
+```
+
+- `vercel.json` de la raíz tampoco tiene rewrites/routes:
+
+```json
+{
+  "buildCommand": "npm run build",
+  "installCommand": "npm install",
+  "outputDirectory": ".next"
+}
+```
+
+- Respuesta real de `GET https://api-svc-ten.vercel.app/`:
+
+```console
+$ curl -sS -m 45 -w '\nHTTP %{http_code}\n' https://api-svc-ten.vercel.app/
+{"service":"api-svc","version":"1.0.0","endpoints":["/health","/v1/verify","/v1/keys/:userId"]}
+HTTP 200
+```
+
+**3) Dónde viven realmente esas rutas:**
+- `POST /v1/analyze` y `GET /v1/analyses/:id` → `analysis-svc/src/routes/analyze.ts` líneas 47 y 18 (registradas en `analysis-svc/src/index.ts` líneas 95–97).
+- `POST /v1/preferences` → `payment-svc/src/routes/payments.ts` línea 43. El mismo archivo define además `POST /v1/webhook` (línea 72), `POST /v1/unlock` (línea 95) y `GET /v1/orders/:id` (línea 135); se registra en `payment-svc/src/index.ts` líneas 84–86.
+- `GET /v1/metrics` y `GET /v1/health` → `admin-svc/src/routes/admin.ts` líneas 73 y 83 (además `GET /v1/intelligence` línea 88); se registran en `admin-svc/src/index.ts` líneas 84–86.
+- `notification-svc` define `GET /health`, `POST /v1/send-analysis-notification` (`notification-svc/src/routes/notifications.ts` línea 31), `POST /v1/events` (línea 66) y `POST /v1/claim-reminders/run` (`notification-svc/src/routes/claim-reminders.ts` línea 43).
+
+**4) Por qué el frontend las manda a `api-svc`.** `frontend/src/infrastructure/http/client.ts` líneas 1–5:
+
+```ts
+const API_GATEWAY = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3004'
+const ANALYSIS_SVC = process.env.NEXT_PUBLIC_ANALYSIS_SVC_URL ?? API_GATEWAY
+const PAYMENT_SVC = process.env.NEXT_PUBLIC_PAYMENT_SVC_URL ?? API_GATEWAY
+const ADMIN_SVC = process.env.NEXT_PUBLIC_ADMIN_SVC_URL ?? API_GATEWAY
+const AUTH_SVC = process.env.NEXT_PUBLIC_AUTH_SVC_URL ?? API_GATEWAY
+```
+
+En Vercel `cobro-detector` solo está definido `NEXT_PUBLIC_API_URL` vía `frontend/vercel.json` (`"NEXT_PUBLIC_API_URL": "https://api-svc-ten.vercel.app"`). Faltan `NEXT_PUBLIC_ANALYSIS_SVC_URL`, `NEXT_PUBLIC_PAYMENT_SVC_URL`, `NEXT_PUBLIC_ADMIN_SVC_URL` y `NEXT_PUBLIC_AUTH_SVC_URL`, por lo que las cuatro caen a `API_GATEWAY` (`api-svc-ten.vercel.app`). `AUTH_SVC` cayendo a `api-svc` es correcto para `/v1/verify` y `/v1/keys/:userId` (esas rutas sí están en `api-svc`); las de análisis, pagos y admin no.
+
+**5) Respuesta real de `api-svc` (2026-12-25T16:27:14Z):**
+
+```console
+$ curl -sS -m 45 -X POST -H 'content-type: application/json' -d '{}' -w '\nHTTP %{http_code} time=%{time_total}s\n' https://api-svc-ten.vercel.app/v1/analyze
+{"error":"Not Found","requestId":"a3c430c2-cc5b-4ddd-8888-dd994f242a59"}
+HTTP 404 time=0.319180s
+$ curl -sS -m 45 -X POST -H 'content-type: application/json' -d '{}' -w '\nHTTP %{http_code} time=%{time_total}s\n' https://api-svc-ten.vercel.app/v1/preferences
+{"error":"Not Found","requestId":"09adb1e1-07d3-4676-a5e9-51995f5a3b7b"}
+HTTP 404 time=0.322129s
+$ curl -sS -m 45 -w '\nHTTP %{http_code} time=%{time_total}s\n' https://api-svc-ten.vercel.app/v1/metrics
+{"error":"Not Found","requestId":"e5c55edb-fc2e-4f87-b0b4-5f90a1edf75d"}
+HTTP 404 time=0.355623s
+```
+
+**Conclusión de causa raíz:** no es un bug de `api-svc` ni le faltan rutas que debería tener. Es que (a) `analysis-svc`, `payment-svc` y `admin-svc` no están desplegados en producción y (b) el frontend no tiene configuradas sus URLs (`NEXT_PUBLIC_ANALYSIS_SVC_URL`, `NEXT_PUBLIC_PAYMENT_SVC_URL`, `NEXT_PUBLIC_ADMIN_SVC_URL`, `NEXT_PUBLIC_AUTH_SVC_URL`), por lo que reutiliza `api-svc` como gateway y este no hace proxy. Solución: desplegar esos servicios y definir las URLs en `cobro-detector`, o implementar un proxy/rewrite delante de `api-svc` (decisión de arquitectura de CTO). **No se debe tocar producción ahora.**
+
+### 11.4 Supabase: estado y qué se requiere del dueño (sin pedir tokens por chat)
+
+**Evidencia del estado reportado a las 16:06–16:20Z (2026-12-25):**
+- El bundle público del frontend (`https://project-qtyiz.vercel.app`, CSP `connect-src` y chunks JS) referencia `https://mcwqqcngfibhgluvixlu.supabase.co`.
+- A las 16:06–16:20Z ese host era **NXDOMAIN** (Cloudflare DoH `Status=3` con SOA `supabase.co`; `dig @8.8.8.8` → `status: NXDOMAIN`) — comandos y salidas completas en §5. En ese momento no se podía distinguir remotamente si el proyecto Supabase estaba pausado, eliminado o si la URL era incorrecta.
+- `https://api-svc-ten.vercel.app/health` respondía HTTP 200 `{"status":"degraded","checks":{"supabase":"degraded"}}` en ~7,3–7,6 s (3 mediciones consecutivas: `7.336930s`, `7.325957s`, `7.346556s`); `POST /v1/verify` con clave inválida → HTTP 401 `{"authenticated":false}`.
+
+**Estado observado a partir de las 16:23:10Z (ver §3.3 y §5):**
+- `mcwqqcngfibhgluvixlu.supabase.co` pasó a resolver (`NOERROR`, A `104.18.38.10` y `172.64.149.246`).
+- El host responde como gateway de Supabase: `GET /auth/v1/health` y `GET /rest/v1/` → HTTP 401 `{"message":"No API key found in request",...}` con header `sb-project-ref: mcwqqcngfibhgluvixlu`.
+- `GET https://api-svc-ten.vercel.app/health` pasó a HTTP 200 `{"status":"ok","checks":{"supabase":"ok"}}` (~0.41–0.49 s).
+- No se observaron cambios en las env vars de Vercel ni deploys nuevos después de las 16:17:55Z; no se verificó la causa del cambio ni se probó login/registro/recuperación/Storage de extremo a extremo.
+
+**Qué se requiere exactamente del dueño (no pedir tokens en texto abierto):**
+1. Entrar al dashboard de Supabase (proyecto `mcwqqcngfibhgluvixlu`, https://supabase.com/dashboard/project/mcwqqcngfibhgluvixlu) y confirmar si el proyecto existe, está pausado o fue eliminado; si está pausado, restaurarlo; si no es el proyecto correcto, indicar el `project ref`/host activo.
+2. Cargar/actualizar en Vercel los valores de `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (proyecto `cobro-detector`) y `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (proyectos `cobro-detector` y `api-svc`), directamente desde la configuración segura de Vercel (nunca por chat), y redeployar.
+3. Para reconciliar `supabase_migrations.schema_migrations` (Supabase Preview): configurar el acceso en el entorno controlado del dueño (login del dashboard o `SUPABASE_ACCESS_TOKEN`/`DATABASE_URL` como variables de entorno locales/CI, nunca pegadas en texto), y decidir si se apaga “Deploy to production” de la integración GitHub–Supabase para que ningún merge aplique SQL automáticamente a producción.
+
+### 11.5 Advertencia operativa
+
+**Nada de desplegar ni cambiar configuración de producción sin pasar por CTO y el dueño.** Este PR es solo documentación (`docs/runbooks/produccion.md`) + script de smoke (`scripts/prod-smoke.sh`); no ejecuta cambios en Vercel, Supabase, GitHub ni en los servicios de producción.
+
 ---
 
 ## 12. Script de smoke
@@ -702,19 +882,19 @@ Ejemplo: `FRONTEND_URL=https://project-qtyiz.vercel.app API_URL=https://api-svc-
 
 `bash -n scripts/prod-smoke.sh` → exit `0`.
 
-Ejecución real más reciente, del `2026-12-25T16:23:10Z` (después de que Supabase volviera a resolver):
+Ejecución real más reciente, del `2026-12-25T16:28:17Z` (después de que Supabase volviera a resolver):
 
 ```console
 $ date -u +%Y-%m-%dT%H:%M:%SZ
-2026-12-25T16:23:10Z
+2026-12-25T16:28:17Z
 $ bash scripts/prod-smoke.sh; echo "EXIT_CODE=$?"
-PASS frontend_root http=200 time=0.349696s - HTTP 200 y body contiene CobroDetector
-PASS frontend_login http=200 time=0.219659s - HTTP 200
-PASS frontend_dashboard_redirect http=307 time=0.206279s - location=/login
-PASS api_root http=200 time=0.359331s - HTTP 200 y body contiene "service":"api-svc"
-PASS api_health http=200 time=0.460747s - HTTP 200 y status=ok
-FAIL api_cors http=204 time=0.320748s - falta header access-control-allow-origin para Origin: https://project-qtyiz.vercel.app
-PASS frontend_supabase_dns http=200 time=0.349696s - host=mcwqqcngfibhgluvixlu.supabase.co resuelve: 104.18.38.10 172.64.149.246
+PASS frontend_root http=200 time=0.354082s - HTTP 200 y body contiene CobroDetector
+PASS frontend_login http=200 time=0.225146s - HTTP 200
+PASS frontend_dashboard_redirect http=307 time=0.197426s - location=/login
+PASS api_root http=200 time=0.314419s - HTTP 200 y body contiene "service":"api-svc"
+PASS api_health http=200 time=0.428422s - HTTP 200 y status=ok
+FAIL api_cors http=204 time=0.324978s - falta header access-control-allow-origin para Origin: https://project-qtyiz.vercel.app
+PASS frontend_supabase_dns http=200 time=0.354082s - host=mcwqqcngfibhgluvixlu.supabase.co resuelve: 104.18.38.10 172.64.149.246
 
 6 passed, 1 failed, 0 skipped
 EXIT_CODE=1
@@ -738,7 +918,7 @@ FAIL frontend_supabase_dns http=204 time=0.325491s - host=mcwqqcngfibhgluvixlu.s
 EXIT_CODE=1
 ```
 
-**Interpretación:** el script refleja el estado real en cada momento y **no** se ajustó para devolver 0. A las 16:20:20Z fallaba en 3 checks (`api_health` por Supabase `degraded`, `api_cors` sin `access-control-allow-origin` para el origen público y `frontend_supabase_dns` por NXDOMAIN). A las 16:23:10Z, tras resolverse el DNS de Supabase y volver `status=ok`, falla solo `api_cors` y sigue saliendo con código 1. Mientras `CORS_ORIGINS` no incluya `https://project-qtyiz.vercel.app` (o el dominio público vigente), el navegador bloqueará las llamadas del frontend a `api-svc`.
+**Interpretación:** el script refleja el estado real en cada momento y **no** se ajustó para devolver 0. A las 16:20:20Z fallaba en 3 checks (`api_health` por Supabase `degraded`, `api_cors` sin `access-control-allow-origin` para el origen público y `frontend_supabase_dns` por NXDOMAIN). A partir de las 16:23:10Z, tras resolverse el DNS de Supabase y volver `status=ok`, falla solo `api_cors` y sigue saliendo con código 1 (última ejecución: 16:28:17Z, 6 passed / 1 failed). Mientras `CORS_ORIGINS` no incluya `https://project-qtyiz.vercel.app` (o el dominio público vigente), el navegador bloqueará las llamadas del frontend a `api-svc`.
 
 ---
 
