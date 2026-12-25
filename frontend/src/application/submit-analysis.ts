@@ -14,7 +14,9 @@ import {
   isNoCreditsError,
   mapUploadError,
   toFacingAnalysisError,
+  type AnalysisErrorCode,
 } from '@/lib/errors/analysis-errors'
+import { backendStatusToStage, type AnalysisProgressStage } from '@/domain/analysis-progress'
 
 export class NoCreditsError extends Error {
   constructor() {
@@ -27,6 +29,8 @@ export class AnalysisFailedError extends Error {
   constructor(
     public readonly analysisId: string,
     message: string,
+    /** Código seguro ya mapeado ('timeout', 'unreadable_file', 'network', etc.). */
+    public readonly code?: AnalysisErrorCode,
   ) {
     super(message)
     this.name = 'AnalysisFailedError'
@@ -42,6 +46,8 @@ export interface SubmitAnalysisParams {
   onUploaded?: (analysisId: string) => void
   /** Se invoca tras aceptar el encolado real en analysis-svc (POST /v1/analyze). */
   onQueued?: (analysisId: string) => void
+  /** Se invoca solo cuando cambia una etapa real del flujo (sin timers simulados). */
+  onStageChange?: (stage: AnalysisProgressStage) => void
 }
 
 /** La telemetría nunca debe romper ni bloquear el flujo de análisis. */
@@ -54,8 +60,24 @@ function notifySafely(callback: ((analysisId: string) => void) | undefined, anal
   }
 }
 
+/** Emisor deduplicado: solo notifica cuando la etapa real cambia. */
+function createStageEmitter(callback?: (stage: AnalysisProgressStage) => void) {
+  let current: AnalysisProgressStage | null = null
+  return (stage: AnalysisProgressStage) => {
+    if (!callback || stage === current) return
+    current = stage
+    try {
+      callback(stage)
+    } catch {
+      // Observador de UI best-effort.
+    }
+  }
+}
+
 export async function submitAnalysis(params: SubmitAnalysisParams): Promise<AnalysisRunResponse> {
-  const { file, userId, isPlatino, signal, onUploaded, onQueued } = params
+  const { file, userId, isPlatino, signal, onUploaded, onQueued, onStageChange } = params
+
+  const emitStage = createStageEmitter(onStageChange)
 
   // 0. Defensa en profundidad: la UI valida antes de invocar, y el caso de uso
   //    vuelve a validar para que un archivo inválido nunca suba bytes ni cree
@@ -66,6 +88,7 @@ export async function submitAnalysis(params: SubmitAnalysisParams): Promise<Anal
   }
 
   // 1. Cifrar archivo antes de subir (AES-256-GCM)
+  emitStage('uploading')
   let upload: UploadResult
   try {
     upload = await uploadFileToStorage(file, userId)
@@ -78,6 +101,7 @@ export async function submitAnalysis(params: SubmitAnalysisParams): Promise<Anal
   //    `file_type` usa el MIME canónico de la extensión: si el navegador
   //    entrega `file.type === ''` (común en CSV/XLSX), el worker igualmente
   //    elige el parser correcto (`CompositeParserAdapter` mira `fileType`).
+  emitStage('creating_record')
   let analysisId: string
   try {
     analysisId = await createAnalysisRecord(
@@ -97,18 +121,33 @@ export async function submitAnalysis(params: SubmitAnalysisParams): Promise<Anal
 
   // Upload real = archivo subido + fila de análisis creada.
   notifySafely(onUploaded, analysisId)
+  emitStage('queueing')
 
   const encryptionData = {
     storagePath: upload.storagePath,
     ivBase64: upload.ivBase64,
     encryptionKeyBase64: upload.encryptionKeyBase64,
   }
-  const queuedCallback = onQueued
-    ? () => notifySafely(onQueued, analysisId)
+  const queuedCallback =
+    onQueued || onStageChange
+      ? () => {
+          if (onQueued) notifySafely(onQueued, analysisId)
+          emitStage('queued')
+        }
+      : undefined
+
+  const statusCallback = onStageChange
+    ? (status: string) => {
+        const nextStage = backendStatusToStage(status)
+        if (nextStage) emitStage(nextStage)
+      }
     : undefined
 
   try {
-    return onQueued
+    if (statusCallback) {
+      return await runAnalysis(analysisId, encryptionData, signal, queuedCallback, statusCallback)
+    }
+    return queuedCallback
       ? await runAnalysis(analysisId, encryptionData, signal, queuedCallback)
       : await runAnalysis(analysisId, encryptionData, signal)
   } catch (error) {
@@ -120,10 +159,14 @@ export async function submitAnalysis(params: SubmitAnalysisParams): Promise<Anal
       throw new NoCreditsError()
     }
 
-    // En un abort (cancelación o timeout) el backend puede seguir procesando:
-    // no marcamos error para no pisar un resultado que sí llegue a guardarse.
+    const facing = toFacingAnalysisError(error)
     const aborted = isAbortError(error)
-    if (!aborted) {
+    // En un abort (cancelación o timeout) o un timeout de espera del cliente
+    // el worker puede seguir procesando en el servidor: NO marcamos `error` en
+    // `analyses` (mark_analysis_failed pisa pending/processing) para no pisar un
+    // resultado que sí va a llegar. El usuario puede seguir en el historial vivo.
+    const timedOut = facing.code === 'timeout'
+    if (!aborted && !timedOut) {
       await markAnalysisFailed(analysisId).catch(() => {})
     }
 
@@ -132,7 +175,8 @@ export async function submitAnalysis(params: SubmitAnalysisParams): Promise<Anal
     // El mensaje se mapea a copy en español; nunca se propaga texto crudo.
     const message = aborted
       ? (error instanceof Error ? error.message : 'aborted')
-      : toFacingAnalysisError(error).message
-    throw new AnalysisFailedError(analysisId, message)
+      : facing.message
+    const code: AnalysisErrorCode = timedOut || aborted ? 'timeout' : facing.code
+    throw new AnalysisFailedError(analysisId, message, code)
   }
 }

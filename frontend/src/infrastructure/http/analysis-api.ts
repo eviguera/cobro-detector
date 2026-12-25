@@ -43,11 +43,38 @@ async function analysisApiFetch<T>(
   }
 }
 
+function createAbortError(): Error {
+  const abortErr = new Error('AbortError') as Error & { name: string }
+  abortErr.name = 'AbortError'
+  return abortErr
+}
+
+/** Espera entre polls que se interrumpe de inmediato si el usuario cancela o expira el timeout. */
+function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(createAbortError())
+      return
+    }
+    const onAbort = () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', onAbort)
+      reject(createAbortError())
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 export function runAnalysis(
   analysisId: string,
   encryptionData: EncryptionData,
   signal?: AbortSignal,
   onQueued?: () => void,
+  onStatusChange?: (status: string) => void,
 ): Promise<AnalysisRunResponse> {
   return (async () => {
     // 1. Encolar el análisis: el backend devuelve 202 Accepted inmediatamente.
@@ -82,9 +109,7 @@ export function runAnalysis(
     const startTime = Date.now()
     for (;;) {
       if (signal?.aborted) {
-        const abortErr = new Error('AbortError') as Error & { name: string }
-        abortErr.name = 'AbortError'
-        throw abortErr
+        throw createAbortError()
       }
 
       const analysis = await analysisApiFetch<Analysis>(
@@ -92,6 +117,14 @@ export function runAnalysis(
         `/v1/analyses/${analysisId}`,
         { signal },
       )
+
+      if (onStatusChange) {
+        try {
+          onStatusChange(analysis.status)
+        } catch {
+          // Observador best-effort: nunca interrumpe el polling.
+        }
+      }
 
       if (analysis.status === 'completed' || analysis.status === 'awaiting_payment') {
         return mapAnalysisToResponse(analysis)
@@ -109,7 +142,7 @@ export function runAnalysis(
         throw new AnalysisApiError(copy.code, ANALYSIS_TIMEOUT_MESSAGE)
       }
 
-      await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS))
+      await sleepWithSignal(POLL_INTERVAL_MS, signal)
     }
   })()
 }

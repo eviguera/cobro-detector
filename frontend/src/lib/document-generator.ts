@@ -433,7 +433,8 @@ export async function generatePDFDocument(data: LetterData): Promise<Uint8Array>
 
   drawHeading('ANOMALÍAS DETECTADAS')
 
-  for (const [index, anomaly] of data.anomalies.entries()) {
+  for (let index = 0; index < data.anomalies.length; index++) {
+    const anomaly = data.anomalies[index]
     // Evita títulos huérfanos al final de página.
     ensureSpace(96)
     drawWrapped(`${index + 1}. ${anomaly.type.replace(/_/g, ' ').toUpperCase()}: ${anomaly.title}`, {

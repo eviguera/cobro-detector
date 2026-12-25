@@ -9,8 +9,7 @@ import {
   Loader2,
   ArrowRight,
   X,
-  FileSpreadsheet,
-  FileBadge,
+  Circle,
   ShieldCheck,
   Sparkles,
   RotateCcw,
@@ -43,7 +42,14 @@ import {
   UPLOAD_FORMATS_HELP,
   validateUploadFile,
 } from '@/lib/validation/upload-file'
-import { isAbortError, toFacingAnalysisError } from '@/lib/errors/analysis-errors'
+import { copyForAnalysisError, isAbortError, toFacingAnalysisError, type AnalysisErrorCode } from '@/lib/errors/analysis-errors'
+import {
+  ANALYSIS_MACRO_STEPS,
+  getMacroStepState,
+  getStageMessage,
+  stageToMacroIndex,
+  type AnalysisProgressStage,
+} from '@/domain/analysis-progress'
 import type { AnalysisRunResponse } from '@/domain'
 
 type Step = 'upload' | 'analyzing' | 'done'
@@ -51,19 +57,44 @@ type Step = 'upload' | 'analyzing' | 'done'
 interface AnalysisResult extends AnalysisRunResponse {
   awaitingPayment?: boolean
   paymentAmount?: number
-  syncError?: string
   message?: string
 }
 
-const ANALYSIS_STEPS = [
-  { label: 'Leyendo el archivo', icon: FileText },
-  { label: 'Extrayendo transacciones', icon: FileSpreadsheet },
-  { label: 'Identificando comisiones de crédito', icon: ShieldCheck },
-  { label: 'Detectando cobros duplicados', icon: AlertCircle },
-  { label: 'Analizando cuotas y errores', icon: FileBadge },
-  { label: 'Consultando IA para cargos desconocidos', icon: Sparkles },
-  { label: 'Generando reporte final', icon: CheckCircle2 },
-]
+interface AnalysisFailure {
+  kind: 'timeout' | 'error'
+  title: string
+  message: string
+  guidance: string
+  code?: AnalysisErrorCode
+  analysisId?: string
+}
+
+const FILE_CONTENT_ERROR_CODES: ReadonlySet<AnalysisErrorCode> = new Set<AnalysisErrorCode>([
+  'unreadable_file',
+  'unsupported_file',
+  'file_too_large',
+])
+
+export function failurePrimaryAction(
+  isTimeout: boolean,
+  isContentError: boolean,
+  analysisId: string | undefined,
+  hasFile: boolean
+): 'history' | 'retry' | 'choose' {
+  if (isTimeout && analysisId) return 'history'
+  if (hasFile && !isContentError) return 'retry'
+  return 'choose'
+}
+
+function guidanceForFailureCode(code: AnalysisErrorCode): string {
+  if (FILE_CONTENT_ERROR_CODES.has(code)) {
+    return 'Para reintentar con otra cartola, descarga el estado de cuenta original desde tu banco en PDF, CSV o .xlsx. También puedes volver a intentar con el archivo seleccionado abajo.'
+  }
+  if (code === 'rate_limited') {
+    return 'El servicio recibió varios intentos seguidos. Espera un minuto antes de reintentar con este mismo archivo.'
+  }
+  return 'Puedes intentar de nuevo con este archivo sin volver a seleccionarlo o revisar su estado en el historial.'
+}
 
 const BANKS = [
   'Santander',
@@ -84,8 +115,9 @@ function AnalisisPageContent() {
   const [step, setStep] = useState<Step>('upload')
   const [file, setFile] = useState<File | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [currentAnalysisStep, setCurrentAnalysisStep] = useState(0)
+  const [progressStage, setProgressStage] = useState<AnalysisProgressStage>('uploading')
   const [result, setResult] = useState<AnalysisResult | null>(null)
+  const [failure, setFailure] = useState<AnalysisFailure | null>(null)
   const [loading, setLoading] = useState(false)
   const [creditsLeft, setCreditsLeft] = useState<number | null>(null)
   const [fileError, setFileError] = useState('')
@@ -243,15 +275,17 @@ function AnalisisPageContent() {
     }
 
     if (hasNoCredits) {
-      toast.error('No tienes créditos disponibles. Compra un plan para continuar.')
-      router.push('/precios')
+      toast.error('No tienes créditos disponibles. Elige un plan para continuar.')
+      router.push('/precios?motivo=sin-creditos')
       return
     }
 
     cancelledRef.current = false
     setLoading(true)
+    setFailure(null)
+    setResult(null)
     setStep('analyzing')
-    setCurrentAnalysisStep(0)
+    setProgressStage('uploading')
     setElapsed(0)
 
     const controller = new AbortController()
@@ -259,17 +293,10 @@ function AnalisisPageContent() {
     const format = statementFormatFromFile(file)
     const plan = isPlatino ? 'platino' : 'credits'
 
-    const interval = setInterval(() => {
-      setCurrentAnalysisStep((prev) => {
-        if (prev >= ANALYSIS_STEPS.length - 1) {
-          clearInterval(interval)
-          return prev
-        }
-        return prev + 1
-      })
-    }, 900)
-
-    const timeout = setTimeout(() => controller.abort(), 120_000)
+    // Guardia de seguridad por si POST /v1/analyze queda colgado. El timeout
+    // normal de espera de resultado es el de polling (110s en analysis-api),
+    // que devuelve mensaje y código 'timeout' específicos.
+    const timeout = setTimeout(() => controller.abort(), 150_000)
 
     try {
       const supabase = createClient()
@@ -297,11 +324,13 @@ function AnalisisPageContent() {
         onQueued: (analysisId) => {
           void trackEvent('analysis_started', { analysis_id: analysisId, format, plan })
         },
+        // Etapas reales: solo cambian por hitos reales del flujo y status del polling.
+        onStageChange: (nextStage) => {
+          if (!cancelledRef.current) setProgressStage(nextStage)
+        },
       })
 
       if (cancelledRef.current) return
-
-      setCurrentAnalysisStep(ANALYSIS_STEPS.length - 1)
 
       const awaitingPayment =
         Boolean(analysisResult.awaitingPayment) ||
@@ -317,6 +346,7 @@ function AnalisisPageContent() {
           : undefined,
       }
 
+      setFailure(null)
       setResult(resultData)
       setStep('done')
       // Refrescar el layout del servidor para que el saldo de créditos y el
@@ -333,51 +363,76 @@ function AnalisisPageContent() {
       if (cancelledRef.current) return
 
       if (err instanceof NoCreditsError) {
-        toast.error('No tienes créditos disponibles. Compra un plan para continuar.')
+        toast.error('No tienes créditos disponibles. No se inició el análisis; elige un plan para continuar.')
+        setFailure(null)
+        setResult(null)
         setStep('upload')
-        router.push('/precios')
+        router.push('/precios?motivo=sin-creditos')
         return
       }
 
       if (err instanceof AnalysisFailedError) {
-        const timedOut = /abort/i.test(err.message)
-        const facing = timedOut
-          ? {
-              title: 'El análisis tardó demasiado',
-              message:
-                'El análisis tardó demasiado. Puedes revisar el historial en unos minutos; si no aparece, vuelve a intentarlo.',
-            }
-          : toFacingAnalysisError(err)
-        setResult({
+        const timedOut =
+          err.code === 'timeout' ||
+          (err.code === undefined && /abort|tardando más|tardó demasiado/i.test(err.message))
+        setResult(null)
+        if (timedOut) {
+          setFailure({
+            kind: 'timeout',
+            title: 'Tu análisis sigue en proceso',
+            message:
+              'La revisión está tardando más de lo esperado y todavía no recibimos la confirmación final del servidor.',
+            guidance:
+              'Puedes seguir el estado en el historial (se actualiza solo al terminar) o reintentar con este archivo sin volver a seleccionarlo.',
+            code: 'timeout',
+            analysisId: err.analysisId,
+          })
+          setStep('done')
+          toast.error('El análisis tardó más de lo esperado')
+          return
+        }
+
+        const code = err.code ?? toFacingAnalysisError(err).code
+        const title =
+          code === 'unknown' ? 'No pudimos completar el análisis' : copyForAnalysisError(code).title
+        setFailure({
+          kind: 'error',
+          title,
+          message: err.message,
+          guidance: guidanceForFailureCode(code),
+          code,
           analysisId: err.analysisId,
-          status: 'failed',
-          totalTransactions: 0,
-          anomaliesCount: 0,
-          recoverableAmount: 0,
-          summary: '',
-          bank: '',
-          syncError: facing.message,
         })
         setStep('done')
-        toast.error(facing.title)
+        toast.error(title)
         return
       }
 
       if (isAbortError(err)) {
-        setFileError('El análisis tardó demasiado. Intenta nuevamente.')
-        setFileErrorGuidance('Tu archivo sigue seleccionado; puedes intentar analizarlo de nuevo.')
-        setStep('upload')
+        setResult(null)
+        setFailure({
+          kind: 'timeout',
+          title: 'Tu análisis sigue en proceso',
+          message: 'La espera superó el tiempo máximo y se interrumpió la conexión en este navegador.',
+          guidance: 'Revisa el estado actualizado en el historial o vuelve a intentarlo con este archivo.',
+          code: 'timeout',
+        })
+        setStep('done')
         return
       }
 
-      // Cualquier otro error (subida a Storage, creación de la fila, red,
-      // 4xx/5xx) se muestra inline junto al input, con mensaje mapeado: nunca
-      // se vuelca `err.message` crudo del servidor.
+      // Fallo durante subida/registro (antes de encolar): se muestra inline con
+      // role="alert" en la vista de subida y CONSERVA el archivo seleccionado en
+      // memoria para reintentar sin tener que buscarlo otra vez.
       const facing = toFacingAnalysisError(err)
-      rejectFile(facing.message, 'Puedes revisar el formato y tamaño del archivo e intentarlo de nuevo.')
+      setFileError(facing.message)
+      setFileErrorGuidance(
+        'Revisa tu conexión y haz clic en «Analizar ahora» para reintentar sin volver a elegir el archivo.'
+      )
+      setFailure(null)
+      setResult(null)
       setStep('upload')
     } finally {
-      clearInterval(interval)
       clearTimeout(timeout)
       abortRef.current = null
       setLoading(false)
@@ -388,15 +443,17 @@ function AnalisisPageContent() {
     cancelledRef.current = true
     abortRef.current?.abort()
     setStep('upload')
+    setProgressStage('uploading')
     setLoading(false)
-    toast('Análisis cancelado')
+    toast('Dejamos de esperar en esta pantalla. Si el análisis ya estaba en el servidor, puede completarse y aparecer en tu historial.')
   }, [])
 
   const resetForm = useCallback(() => {
     setStep('upload')
     setFile(null)
     setResult(null)
-    setCurrentAnalysisStep(0)
+    setFailure(null)
+    setProgressStage('uploading')
     setElapsed(0)
     setLoading(false)
     setFileError('')
@@ -712,82 +769,101 @@ function AnalisisPageContent() {
   }
 
   if (step === 'analyzing') {
-    const rawProgress = ((currentAnalysisStep + 1) / ANALYSIS_STEPS.length) * 100
-    const progress = currentAnalysisStep >= ANALYSIS_STEPS.length - 1 ? 92 : Math.min(rawProgress, 90)
+    const activeMacroIndex = stageToMacroIndex(progressStage)
+    const stageMessage = getStageMessage(progressStage)
     const elapsedLabel =
       elapsed < 60 ? `${elapsed}s` : `${Math.floor(elapsed / 60)}m ${elapsed % 60}s`
 
     return (
-      <div className="animate-fade-in mx-auto max-w-xl pt-8 sm:pt-14">
+      <div className="animate-fade-in mx-auto max-w-xl pt-6 sm:pt-10">
         <div className="text-center">
-          <div className="relative mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border border-border bg-card shadow-sm">
-            <Loader2 className="h-7 w-7 animate-spin text-primary" aria-hidden="true" />
-            <span className="absolute -inset-2 rounded-3xl border border-primary/15 animate-pulse-subtle" aria-hidden="true" />
+          <div className="relative mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-card shadow-sm sm:h-16 sm:w-16">
+            <Loader2 className="h-6 w-6 animate-spin text-primary sm:h-7 sm:w-7" aria-hidden="true" />
           </div>
           <p className="eyebrow-accent">Auditoría en curso</p>
           <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight">
             Estamos revisando tu cartola
           </h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Normalmente toma menos de 1 minuto · {elapsedLabel}
+          {/* Reloj fuera de aria-live para no anunciar cada segundo a lectores de pantalla */}
+          <p className="mt-2 text-xs text-muted-foreground sm:text-sm">
+            {elapsed < 90 ? 'Normalmente toma menos de 1 minuto' : 'Está tomando más tiempo de lo habitual, pero sigue en curso'} · {elapsedLabel}
           </p>
         </div>
 
-        <Card className="mt-8 p-5 sm:p-6">
+        <Card className="mt-6 p-5 sm:p-6">
           <Progress
-            value={progress}
+            value={0}
+            indeterminate
             label="Progreso del análisis"
-            hint={`${Math.round(progress)}% · paso ${currentAnalysisStep + 1} de ${ANALYSIS_STEPS.length}`}
+            hint={`Etapa ${activeMacroIndex + 1} de ${ANALYSIS_MACRO_STEPS.length}`}
           />
 
-          <div className="mt-5 space-y-0.5" aria-live="polite">
-            {ANALYSIS_STEPS.map((s, i) => {
-              const isCompleted = i < currentAnalysisStep
-              const isActive = i === currentAnalysisStep
-              const StepIcon = s.icon
+          {/* Único anuncio live: cambia solo cuando cambia una etapa real del flujo */}
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-4 rounded-xl border border-border/60 bg-accent/40 px-3.5 py-2.5 text-xs font-medium leading-relaxed text-accent-foreground sm:text-sm"
+          >
+            {stageMessage}
+          </p>
 
+          <ol aria-label="Etapas del análisis" className="mt-4 space-y-1.5">
+            {ANALYSIS_MACRO_STEPS.map((s, index) => {
+              const stepState = getMacroStepState(index, activeMacroIndex)
               return (
-                <div
-                  key={s.label}
-                  className={`flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-all duration-300 ${
-                    isCompleted
-                      ? 'text-muted-foreground'
-                      : isActive
-                        ? 'bg-accent font-medium text-accent-foreground'
+                <li
+                  key={s.id}
+                  aria-current={stepState === 'current' ? 'step' : undefined}
+                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] transition-colors sm:text-sm ${
+                    stepState === 'current'
+                      ? 'bg-accent font-semibold text-accent-foreground'
+                      : stepState === 'completed'
+                        ? 'font-medium text-foreground'
                         : 'text-muted-foreground'
                   }`}
                 >
                   <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${
-                      isCompleted
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                      stepState === 'completed'
                         ? 'bg-success-50 text-success-600 dark:bg-success-500/10 dark:text-success-500'
-                        : isActive
+                        : stepState === 'current'
                           ? 'bg-primary/10 text-primary'
                           : 'bg-secondary text-muted-foreground'
                     }`}
                   >
-                    {isCompleted ? (
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    {stepState === 'completed' ? (
+                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    ) : stepState === 'current' ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                     ) : (
-                      <StepIcon className={`h-3.5 w-3.5 ${isActive ? 'animate-pulse-subtle' : ''}`} aria-hidden="true" />
+                      <Circle className="h-4 w-4" aria-hidden="true" />
                     )}
                   </span>
                   <span>{s.label}</span>
-                  {isActive ? <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
-                </div>
+                  <span className="sr-only">
+                    {stepState === 'completed'
+                      ? ' (completada)'
+                      : stepState === 'current'
+                        ? ' (etapa actual)'
+                        : ' (pendiente)'}
+                  </span>
+                  {stepState === 'current' ? (
+                    <span className="ml-auto text-2xs font-medium text-primary">En curso</span>
+                  ) : null}
+                </li>
               )
             })}
-          </div>
+          </ol>
 
           <p className="mt-4 border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
-            El porcentaje es estimado. El análisis se completa cuando el servicio confirma el resultado.
+            Las etapas se actualizan solo cuando ocurren de verdad en el servidor; no mostramos un porcentaje estimado. Si tarda demasiado te avisaremos para que puedas seguir en tu historial sin quedarte esperando aquí.
           </p>
         </Card>
 
         <button
           type="button"
           onClick={cancelAnalysis}
-          className="mx-auto mt-5 flex items-center justify-center gap-2 py-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="mx-auto mt-4 flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
           Cancelar análisis
@@ -796,7 +872,130 @@ function AnalisisPageContent() {
     )
   }
 
-  if (!result) return null
+  if (failure) {
+    const isTimeout = failure.kind === 'timeout'
+    const isContentError = failure.code ? FILE_CONTENT_ERROR_CODES.has(failure.code) : false
+    const primaryAction = failurePrimaryAction(isTimeout, isContentError, failure.analysisId, Boolean(file))
+    const alertClasses = isTimeout
+      ? 'border-warning-200 bg-warning-50 text-warning-700 dark:border-warning-500/25 dark:bg-warning-500/10 dark:text-warning-500'
+      : 'border-danger-200 bg-danger-50 text-danger-700 dark:border-danger-500/25 dark:bg-danger-500/10 dark:text-danger-500'
+
+    return (
+      <div className="animate-fade-in mx-auto max-w-lg pt-6 sm:pt-12">
+        <div className="text-center">
+          <span
+            className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border ${
+              isTimeout
+                ? 'border-warning-200 bg-warning-50 text-warning-700 dark:border-warning-500/25 dark:bg-warning-500/10 dark:text-warning-500'
+                : 'border-danger-200 bg-danger-50 text-danger-600 dark:border-danger-500/25 dark:bg-danger-500/10 dark:text-danger-500'
+            }`}
+          >
+            {isTimeout ? (
+              <Clock3 className="h-6 w-6" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="h-6 w-6" aria-hidden="true" />
+            )}
+          </span>
+          <p className="eyebrow mt-3">{isTimeout ? 'Seguimiento disponible' : 'Análisis no completado'}</p>
+        </div>
+
+        <div role="alert" className={`mt-4 rounded-2xl border p-5 sm:p-6 ${alertClasses}`}>
+          <h2 className="font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            {failure.title}
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed">{failure.message}</p>
+          <p className="mt-2.5 text-xs font-medium leading-relaxed sm:text-[13px]">{failure.guidance}</p>
+          {file ? (
+            <p className="mt-3 break-words rounded-lg bg-card/70 px-3 py-1.5 text-xs text-foreground">
+              Archivo seleccionado: <strong>{file.name}</strong>
+            </p>
+          ) : null}
+        </div>
+
+        <div className="mt-6 flex flex-col gap-2.5">
+          {primaryAction === 'history' ? (
+            <button
+              type="button"
+              onClick={() => router.push(`/historial/${failure.analysisId}`)}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              Seguir en el historial
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : primaryAction === 'retry' ? (
+            <button
+              type="button"
+              onClick={() => void runAnalysis()}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Intentar de nuevo con este archivo
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Elegir otro archivo
+            </button>
+          )}
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+            {primaryAction !== 'retry' && file ? (
+              <button
+                type="button"
+                onClick={() => void runAnalysis()}
+                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                Intentar de nuevo con este archivo
+              </button>
+            ) : null}
+            {primaryAction !== 'choose' ? (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Elegir otro archivo
+              </button>
+            ) : null}
+          </div>
+
+          {failure.analysisId && primaryAction !== 'history' ? (
+            <button
+              type="button"
+              onClick={() => router.push(`/historial/${failure.analysisId}`)}
+              className="mx-auto inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Ver en historial
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      </div>
+    )
+  }
+
+  if (!result) {
+    return (
+      <Card role="status" className="mx-auto mt-12 max-w-md p-6 text-center">
+        <p className="font-display text-lg font-semibold text-foreground">No hay resultados que mostrar todavía</p>
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          Puedes volver a subir tu cartola o revisar tus análisis anteriores en el historial.
+        </p>
+        <button
+          type="button"
+          onClick={resetForm}
+          className="mt-4 inline-flex h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          Volver a subir una cartola
+        </button>
+      </Card>
+    )
+  }
 
   if (result.awaitingPayment) {
     const recoverable = result.recoverableAmount ?? 0
@@ -863,44 +1062,6 @@ function AnalisisPageContent() {
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           Nuevo análisis
         </button>
-      </div>
-    )
-  }
-
-  if (result.syncError) {
-    return (
-      <div className="animate-fade-in mx-auto max-w-lg pt-8 sm:pt-14">
-        <div className="text-center">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-danger-200 bg-danger-50 text-danger-600 dark:border-danger-500/25 dark:bg-danger-500/10 dark:text-danger-500">
-            <AlertCircle className="h-6 w-6" aria-hidden="true" />
-          </span>
-          <h2 className="mt-4 font-display text-2xl font-semibold tracking-tight">No pudimos completar el análisis</h2>
-        </div>
-
-        <div className="mt-6 rounded-xl border border-danger-200 bg-danger-50 p-4 dark:border-danger-500/25 dark:bg-danger-500/10">
-          <p className="num whitespace-pre-wrap text-xs leading-relaxed text-danger-700 dark:text-danger-500">
-            {result.syncError}
-          </p>
-        </div>
-        <p className="mt-4 text-center text-sm leading-relaxed text-muted-foreground">
-          El archivo se subió correctamente, pero el servicio no respondió. Puedes reintentar
-          o revisar el historial.
-        </p>
-        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <button
-            onClick={resetForm}
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Intentar de nuevo
-          </button>
-          <button
-            onClick={() => router.push(`/historial/${result.analysisId}`)}
-            className="inline-flex h-11 items-center justify-center rounded-xl border border-border bg-card px-5 text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
-          >
-            Ver en historial
-          </button>
-        </div>
       </div>
     )
   }
