@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Banco Falabella">
+  <rect width="64" height="64" rx="14" fill="#007A33"/>
+  <rect x="22" y="18" width="7" height="28" fill="#FFFFFF"/>
+  <rect x="22" y="18" width="20" height="7" fill="#FFFFFF"/>
+  <rect x="22" y="30" width="15" height="6" fill="#FFFFFF"/>
+</svg>

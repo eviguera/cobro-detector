@@ -18,6 +18,7 @@ import { filterValidAnalyses, sumAnomalies, sumRecoverable } from '@/lib/analysi
 import type { Analysis } from '@/domain'
 import { PageHeader } from '@/components/ui/page-header'
 import { EmptyState } from '@/components/ui/empty-state'
+import { BankLogo } from '@/components/bank-logo'
 import { RetryAnalysisButton } from '@/components/analysis/retry-analysis-button'
 import FilterBar from './filter-bar'
 import DeleteAnalysisButton from './delete-button'
@@ -322,8 +323,11 @@ export default async function HistorialPage({ searchParams }: Props) {
                       <span className="block truncate text-sm font-medium text-foreground transition-colors group-hover:text-primary">
                         {analysis.file_name}
                       </span>
-                      <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                        {analysis.bank ?? 'Banco no detectado'} · {formatDate(analysis.created_at)}
+                      <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                        <BankLogo bank={analysis.bank} size={18} decorative />
+                        <span>
+                          {analysis.bank ?? 'Banco no detectado'} · {formatDate(analysis.created_at)}
+                        </span>
                       </span>
                     </span>
                   </div>

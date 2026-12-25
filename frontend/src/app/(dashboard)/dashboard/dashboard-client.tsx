@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { formatCLP, formatDate } from '@/lib/utils'
 import type { Analysis } from '@/domain'
 import { cn } from '@/lib/utils'
+import { BankLogo } from '@/components/bank-logo'
 
 interface DashboardClientProps {
   analyses: Analysis[]
@@ -166,6 +167,7 @@ export function DashboardClient({ analyses, emptyState }: DashboardClientProps) 
                       )}
                     </span>
                     <span className="mt-0.5 flex items-center gap-1.5 text-2xs text-muted-foreground">
+                      <BankLogo bank={analysis.bank} size={18} decorative />
                       <span>{analysis.bank ?? 'Banco no detectado'}</span>
                       <span aria-hidden="true">·</span>
                       <Clock className="h-3 w-3" aria-hidden="true" />

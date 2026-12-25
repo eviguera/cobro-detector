@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Banco Security">
+  <rect width="64" height="64" rx="14" fill="#0A2E6E"/>
+  <path d="M32 12 L49 18.5 V31 C49 41.5 41.5 48.8 32 53 C22.5 48.8 15 41.5 15 31 V18.5 Z" fill="#FFFFFF"/>
+  <text x="32" y="32" fill="#0A2E6E" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="800" text-anchor="middle" dominant-baseline="central">S</text>
+</svg>
