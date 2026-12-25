@@ -104,9 +104,9 @@ describe('parseCSVLine', () => {
 })
 
 describe('parseExcelFile', () => {
-  // Regresión: exceljs es CJS y bajo Node ESM el namespace de `import()` expone la
-  // librería en `.default`. Antes `new ExcelJS.Workbook()` lanzaba TypeError y toda
-  // cartola .xlsx fallaba en producción sin que ningún test lo detectara.
+  // exceljs es CJS y bajo Node ESM el namespace de `import()` expone la librería
+  // en `.default`. Vitest sintetiza exports nombrados y enmascara esa diferencia,
+  // así que el interop real en proceso Node ESM se cubre en parser.esm-interop.test.ts.
   async function buildXlsx(rows: (string | number)[][]): Promise<ArrayBuffer> {
     const workbook = new ExcelJS.Workbook()
     const sheet = workbook.addWorksheet('Movimientos')
