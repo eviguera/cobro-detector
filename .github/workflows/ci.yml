@@ -10,12 +10,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Todos los jobs se fijan a ubuntu-24.04 (en vez del runner rolling actual):
+# Playwright/Node 22 no instala dependencias en Ubuntu 26.04 (ver AGENTS.md).
 jobs:
   # -----------------------------------------------------------
   # 1. Tests y build de microservicios (matriz por servicio)
   # -----------------------------------------------------------
   test-microservices:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -69,7 +71,7 @@ jobs:
   # 2. Tests y build del frontend (Next.js)
   # -----------------------------------------------------------
   test-frontend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Estas variables deben existir al construir Y al arrancar el server que
     # usa Lighthouse CI (NEXT_PUBLIC_* se inlinea en build).
     env:
@@ -125,7 +127,7 @@ jobs:
   #    progresiva (quitar continue-on-error cuando cada uno esté limpio).
   # -----------------------------------------------------------
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -187,7 +189,7 @@ jobs:
   # 4. Tests E2E (Playwright) contra frontend en desarrollo
   # -----------------------------------------------------------
   test-e2e:
-    # Pin a 24.04: Playwright 1.59.x no soporta instalar deps en ubuntu 26.04 (ubuntu-latest).
+    # Pin a 24.04: Playwright 1.59.x no soporta instalar deps en ubuntu 26.04 (ver AGENTS.md).
     runs-on: ubuntu-24.04
     needs: [test-frontend]
     # Valores dummy: los smoke tests E2E solo recorren páginas públicas. Sin
@@ -235,7 +237,7 @@ jobs:
   # 5. Verificar que Dockerfiles builds (sin push, solo validar)
   # -----------------------------------------------------------
   docker-build-check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [test-microservices, test-frontend]
     steps:
       - uses: actions/checkout@v4
