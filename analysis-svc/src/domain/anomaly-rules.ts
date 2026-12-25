@@ -42,6 +42,10 @@ const STOP_WORDS = new Set([
   'cuota', 'cuotas', 'pago', 'cargo', 'abono', 'transaccion', 'transacción',
   'nacional', 'internacional', 'internet', 'web', 'app',
   'interes', 'intereses', 'corriente',
+  // "BANCO" es un prefijo de institución, no un comercio: normalizarlo evita
+  // que "BANCO SCOTIABANK" y "SCOTIABANK" (o la venta y el interés de Banco de
+  // Chile) queden con merchantKey distinto.
+  'banco',
 ])
 
 export const SEVERITY_SCORE: Record<DetectedAnomaly['severity'], number> = {
@@ -79,8 +83,20 @@ function merchantTokens(description: string): string[] {
 }
 
 export function merchantKey(description: string): string {
-  const tokens = merchantTokens(description)
-  return tokens.slice(0, 3).join(' ').slice(0, 32)
+  // Conservamos todos los tokens significativos: truncar a 3 hacía colisionar
+  // descripciones distintas (p. ej. transferencias a beneficiarios diferentes
+  // que comparten el mismo prefijo bancario).
+  return merchantTokens(description).join(' ')
+}
+
+/**
+ * Código de operación explícito en la glosa (p. ej. "OP 1001").
+ * Dos comisiones de operaciones distintas no son un cobro duplicado aunque
+ * compartan comercio y monto.
+ */
+function operationCode(description: string): string {
+  const match = description.match(/\bop(?:eraci[oó]n)?\s*[:.#-]?\s*([a-z0-9-]+)\b/i)
+  return match ? match[1].toLowerCase() : ''
 }
 
 export function isCommission(description: string): boolean {
@@ -99,9 +115,23 @@ function isKnownFee(description: string): boolean {
   return KNOWN_FEE_RE.test(description)
 }
 
+/**
+ * Claves de sistema que, aunque usan prefijos genéricos, describen una
+ * operación legítima e identificable: transferencias con folio, servicios
+ * básicos ("SERVICIO DE AGUA/LUZ") y cargos por emisión. No son cargos sin
+ * respaldo y no deben emitirse como `unknown_charge`.
+ */
+function isLegitimateSystemDescriptor(normalized: string): boolean {
+  if (/^(?:trf|transf(?:erencia)?)\s+(?:n[°º]?\s*)?\d+\b/.test(normalized)) return true
+  if (/^servicio\s+de\s+[a-z]{3,}\b/.test(normalized)) return true
+  if (/^cargo\s+por\s+emision\b/.test(normalized)) return true
+  return false
+}
+
 function isGenericDescription(description: string): boolean {
   const normalized = normalizeText(description)
   if (normalized.length === 0) return true
+  if (isLegitimateSystemDescriptor(normalized)) return false
 
   // Un comercio corto ("UBER", "SHELL") NO es un cargo genérico. Solo lo son
   // descripciones con prefijo de sistema (COM, CARGO, SERV…) o códigos sin
@@ -258,7 +288,10 @@ function detectDuplicateCommissions(transactions: ParsedTransaction[]): Detected
 
   const groups = new Map<string, ParsedTransaction[]>()
   for (const tx of commissions) {
-    const key = `${monthOf(tx.date)}|${merchantKey(tx.description)}|${Math.round(Math.abs(tx.amount) / 100)}`
+    // Agrupamos por monto exacto (no por bucket de $100 con tolerancia 1%) y
+    // por código de operación: dos comisiones legítimas de operaciones o
+    // montos distintos no son un duplicado.
+    const key = `${monthOf(tx.date)}|${merchantKey(tx.description)}|${roundMoney(tx.amount)}|${operationCode(tx.description)}`
     const group = groups.get(key) ?? []
     group.push(tx)
     groups.set(key, group)
@@ -266,7 +299,8 @@ function detectDuplicateCommissions(transactions: ParsedTransaction[]): Detected
 
   for (const group of groups.values()) {
     if (group.length < 2) continue
-    if (!group.every((tx) => amountsClose(tx.amount, group[0].amount))) continue
+    const baseAmount = roundMoney(group[0].amount)
+    if (!group.every((tx) => Math.abs(roundMoney(tx.amount) - baseAmount) <= 1)) continue
 
     const sorted = group.toSorted((a, b) => a.date.localeCompare(b.date))
     const extras = sorted.slice(1)
@@ -335,8 +369,10 @@ function detectDuplicateCharges(transactions: ParsedTransaction[]): DetectedAnom
     if (group.length < 2) continue
     const sorted = group.toSorted((a, b) => a.date.localeCompare(b.date))
 
-    // Clusterizar por cercanía temporal: dos cargos iguales con 45 días de
-    // diferencia pueden ser una suscripción legítima, no un duplicado.
+    // Solo confirmamos duplicados en una misma fecha: dos compras repetidas
+    // del mismo monto en días distintos son un patrón de consumo legítimo
+    // (café, transporte), no un doble cobro. Exigir el mismo día evita esos
+    // falsos positivos sin perder los duplicados reales.
     let cluster: ParsedTransaction[] = [sorted[0]]
     const flush = () => {
       if (cluster.length < 2) return
@@ -364,7 +400,7 @@ function detectDuplicateCharges(transactions: ParsedTransaction[]): DetectedAnom
 
     for (const tx of sorted.slice(1)) {
       const previous = cluster[cluster.length - 1]
-      if (daysBetween(previous.date, tx.date) <= 10 && amountsClose(previous.amount, tx.amount)) {
+      if (previous.date === tx.date && amountsClose(previous.amount, tx.amount)) {
         cluster.push(tx)
       } else {
         flush()
@@ -390,11 +426,15 @@ function detectInstallmentErrors(transactions: ParsedTransaction[]): DetectedAno
 
   for (const sale of sales) {
     const merchant = merchantKey(sale.description)
+    // Una venta sin comercio identificable no puede ser comodín para emparejar
+    // cualquier interés del mismo mes: sin contexto de comercio/operación no
+    // hay evidencia de que el interés pertenezca a esa venta en cuotas.
+    if (merchant === '') continue
     const sameMonth = interests.filter(
       (tx) =>
         !usedInterestIds.has(tx.id) &&
         monthOf(tx.date) === monthOf(sale.date) &&
-        (merchant === '' || merchantKey(tx.description) === merchant)
+        merchantKey(tx.description) === merchant
     )
     if (sameMonth.length === 0) continue
 

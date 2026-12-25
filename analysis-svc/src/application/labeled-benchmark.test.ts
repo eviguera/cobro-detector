@@ -334,20 +334,35 @@ describe('runner de línea base · corrida de humo con el pipeline real', () => 
     expect(report.byType.reduce((sum, row) => sum + row.fn, 0)).toBe(report.totals.fn)
     expect(report.byFormat.reduce((sum, row) => sum + row.tp, 0)).toBe(report.totals.tp)
 
-    // Casos ancla: verdaderos positivos, FP de reglas y FN por merchantKey.
+    // Baseline actual tras reducir los FP/FN del Item #18: 40/40 esperados
+    // emparejados sin hallazgos extra (los anclas otrora FP/FN del baseline
+    // viejo ahora son casos limpios o TP exactos).
+    expect(report.totals).toMatchObject({
+      cases: 40,
+      failedCases: 0,
+      expected: 40,
+      predicted: 40,
+      tp: 40,
+      fp: 0,
+      fn: 0,
+      precision: 1,
+      recall: 1,
+      f1: 1,
+      fpRate: 0,
+    })
+    expect(report.fpCauses).toHaveLength(0)
+
     const byId = new Map(report.cases.map((item) => [item.id, item]))
     expect(byId.get('santander-01')).toMatchObject({ tp: 2, fp: 0, fn: 0, failed: false })
     expect(byId.get('bci-02')).toMatchObject({ tp: 1, fp: 0, fn: 0, format: 'pdf' })
     expect(byId.get('estado-02')).toMatchObject({ tp: 1, fp: 0, fn: 0, format: 'pdf' })
-    expect(byId.get('santander-04')).toMatchObject({ tp: 0, fp: 2, fn: 0 })
-    expect(byId.get('chile-04')).toMatchObject({ tp: 0, fp: 3, fn: 0 })
-    expect(byId.get('chile-03')).toMatchObject({ tp: 0, fp: 0, fn: 1 })
-    expect(byId.get('scotiabank-03')).toMatchObject({ tp: 0, fp: 0, fn: 1 })
+    expect(byId.get('santander-04')).toMatchObject({ tp: 0, fp: 0, fn: 0 })
+    expect(byId.get('chile-04')).toMatchObject({ tp: 0, fp: 0, fn: 0 })
+    expect(byId.get('chile-03')).toMatchObject({ tp: 1, fp: 0, fn: 0 })
+    expect(byId.get('scotiabank-03')).toMatchObject({ tp: 1, fp: 0, fn: 0 })
 
-    expect(report.top5FpCauses).toHaveLength(5)
-    expect(report.top5FpCauses[0].cause).toContain('unknown_charge')
-    expect(report.top5FpCauses[0].count).toBe(6)
-    for (const cause of report.top5FpCauses) {
+    expect(report.top5FpCauses).toHaveLength(0)
+    for (const cause of report.fpCauses) {
       expect(cause.explanation.length).toBeGreaterThan(20)
       expect(cause.examples.length).toBeGreaterThan(0)
     }

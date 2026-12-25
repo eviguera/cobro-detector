@@ -99,24 +99,22 @@ describe('detectRuleAnomalies · suscripciones legítimas (2.6)', () => {
     expect(anomalies[0].confidence).toBe(80)
   })
 
-  it('sigue detectando dos cargos iguales separados por 3 días', () => {
+  // Actualizado tras el baseline de FP: dos compras del mismo monto en días
+  // distintos (p. ej. café o transporte) son consumo repetido legítimo, no un
+  // doble cobro. Regla 2 ahora exige la misma fecha para confirmar duplicado.
+  it('no marca como duplicado dos compras iguales en días distintos', () => {
     const transactions = [
       tx({ id: 'd1', date: '2026-03-01', description: 'COMPRA UBER TRIP', amount: -7_200 }),
       tx({ id: 'd2', date: '2026-03-04', description: 'COMPRA UBER TRIP', amount: -7_200 }),
     ]
 
-    const anomalies = detectRuleAnomalies(transactions)
-
-    expect(anomalies).toHaveLength(1)
-    expect(anomalies[0].type).toBe('duplicate_charge')
-    expect(anomalies[0].recoverableAmount).toBe(7_200)
-    expect(anomalies[0].confidence).toBe(62)
+    expect(detectRuleAnomalies(transactions)).toHaveLength(0)
   })
 
-  it('la ventana corta manda incluso si la descripción declara suscripción', () => {
+  it('el mismo día manda incluso si la descripción declara suscripción', () => {
     const transactions = [
       tx({ id: 'd1', date: '2026-03-01', description: 'SUSCRIPCION MUSICA', amount: -4_990 }),
-      tx({ id: 'd2', date: '2026-03-04', description: 'SUSCRIPCION MUSICA', amount: -4_990 }),
+      tx({ id: 'd2', date: '2026-03-01', description: 'SUSCRIPCION MUSICA', amount: -4_990 }),
     ]
 
     const anomalies = detectRuleAnomalies(transactions)
