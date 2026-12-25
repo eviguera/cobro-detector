@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { toast } from 'sonner'
 import { loginSchema, registerSchema, forgotSchema, resetSchema } from '@/lib/validation/auth'
 import { getFieldErrors } from '@/lib/validation/parse'
+import { trackEvent } from '@/lib/product-events'
 import type { z } from 'zod'
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset'
@@ -232,10 +233,15 @@ function LoginForm() {
       }
 
       if (signUpData.session) {
+        void trackEvent('signup', { method: 'email', email_confirmation_pending: false })
         window.location.href = '/dashboard'
         return
       }
 
+      // Confirmación por email pendiente: todavía no hay sesión. Se intenta el
+      // evento (PostHog lo captura; el insert en `events` requiere auth.uid()
+      // y solo ocurre si el entorno devolvió sesión).
+      void trackEvent('signup', { method: 'email', email_confirmation_pending: true })
       setConfirmationEmail(data.email)
     } catch (err) {
       showAuthError(toErrorMessage(err))
@@ -608,7 +614,7 @@ function LoginForm() {
                   </div>
                 ) : null}
 
-                {mode === 'reset' ? (
+                {mode === 'reset' || mode === 'register' ? (
                   <div>
                     <label htmlFor="confirm-password" className={labelClass}>Confirmar contraseña</label>
                     <div className="relative">

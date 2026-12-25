@@ -5,12 +5,18 @@ jest.mock('@/lib/supabase/client', () => ({
   createClient: jest.fn(),
 }))
 
+jest.mock('@/lib/product-events', () => ({
+  trackEvent: jest.fn(),
+}))
+
 jest.mock('sonner', () => ({
   toast: { error: jest.fn(), success: jest.fn() },
 }))
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { createClient } = require('@/lib/supabase/client')
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { trackEvent } = require('@/lib/product-events')
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { toast } = require('sonner')
 
@@ -53,6 +59,45 @@ describe('ClaimTracker', () => {
       expect(toast.error).toHaveBeenCalledWith('No pudimos guardar el seguimiento. Intenta de nuevo.')
     })
     expect(upsert).toHaveBeenCalled()
+    expect(trackEvent).not.toHaveBeenCalled()
+  })
+
+  it('emite claim_marked con analysis_id y status tras guardar en claim_tracking', async () => {
+    const upsert = jest.fn().mockResolvedValue({ error: null })
+    const mockClient = {
+      auth: { getUser: jest.fn().mockResolvedValue({ data: { user: { id: 'u1' } } }) },
+      from: jest.fn().mockReturnValue({ upsert }),
+    }
+    createClient.mockReturnValue(mockClient)
+
+    render(<ClaimTracker analysisId={VALID_ID} initial={null} />)
+    fireEvent.click(screen.getByRole('button', { name: /marcar como enviada/i }))
+
+    await waitFor(() => {
+      expect(trackEvent).toHaveBeenCalledTimes(1)
+    })
+    expect(trackEvent).toHaveBeenCalledWith('claim_marked', {
+      analysis_id: VALID_ID,
+      status: 'sent',
+    })
+    expect(toast.success).toHaveBeenCalledWith('Seguimiento actualizado')
+  })
+
+  it('no emite claim_marked si el upsert devuelve error', async () => {
+    const upsert = jest.fn().mockResolvedValue({ error: { message: 'rls denied' } })
+    const mockClient = {
+      auth: { getUser: jest.fn().mockResolvedValue({ data: { user: { id: 'u1' } } }) },
+      from: jest.fn().mockReturnValue({ upsert }),
+    }
+    createClient.mockReturnValue(mockClient)
+
+    render(<ClaimTracker analysisId={VALID_ID} initial={null} />)
+    fireEvent.click(screen.getByRole('button', { name: /marcar como enviada/i }))
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalled()
+    })
+    expect(trackEvent).not.toHaveBeenCalled()
   })
 
   it('muestra los pasos del reclamo', () => {

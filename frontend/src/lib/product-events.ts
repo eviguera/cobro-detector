@@ -2,41 +2,72 @@
 
 import { createClient } from '@/lib/supabase/client'
 import { capturePostHogEvent } from '@/lib/posthog'
+import {
+  buildEventRow,
+  isFrontendEventName,
+  sanitizeEventProperties,
+  type FrontendEventName,
+  type FrontendEventPayloads,
+} from '@/domain/funnel-events'
 
 /**
  * Evento de producto best-effort.
  *
  * Se emite en dos destinos independientes:
  * - `events` (tabla canónica del embudo; `product_events` es solo la vista de
- *   compatibilidad), con RLS propia `events_insert_own`.
+ *   compatibilidad), con RLS propia `events_insert_own`
+ *   (`WITH CHECK (auth.uid() = user_id)`) y GRANT SELECT, INSERT a
+ *   `authenticated` en origin/main.
  * - PostHog (si `NEXT_PUBLIC_POSTHOG_KEY` está configurado), para analytics,
  *   session replay y feature flags.
  *
- * No debe romper ni bloquear el flujo del usuario: si falla la red o la
- * sesión, se ignora silenciosamente.
+ * Reglas del helper:
+ * - Solo acepta nombres y propiedades del catálogo (`src/domain/funnel-events.ts`).
+ * - `user_id` sale exclusivamente de la sesión Supabase (`auth.getUser()`).
+ * - Nunca lanza ni bloquea el flujo del usuario: si falla la red, la sesión o
+ *   RLS, se registra un warning sin PII (solo nombre del evento y código de error)
+ *   y la acción principal continúa.
  */
-export async function trackEvent(
-  eventType: string,
-  metadata?: Record<string, unknown>
+export async function trackEvent<E extends FrontendEventName>(
+  eventType: E,
+  metadata?: FrontendEventPayloads[E]
 ): Promise<void> {
-  // Analytics de producto primero: no depende de Supabase ni de la sesión.
-  capturePostHogEvent(eventType, metadata)
+  // Defensa runtime: un evento fuera del catálogo (p. ej. un nombre legacy de
+  // servidor) no se emite ni a PostHog ni a Supabase.
+  if (!isFrontendEventName(eventType)) {
+    console.warn('[funnel-events] evento fuera del catálogo, ignorado', { event: String(eventType) })
+    return
+  }
+
+  const safeMetadata = sanitizeEventProperties(
+    eventType,
+    metadata as Record<string, unknown> | undefined
+  )
+
+  try {
+    capturePostHogEvent(eventType, safeMetadata)
+  } catch {
+    // PostHog es best-effort.
+  }
 
   try {
     const supabase = createClient()
     const {
       data: { user },
     } = await supabase.auth.getUser()
-    if (!user) return
+    if (!user?.id) return
 
-    // Insertar directo en `events` (tabla canónica) y no en la vista
-    // `product_events`: en entornos sin la migración 20261123000000 la vista
-    // no garantiza security_invoker y podría saltarse el RLS de la tabla.
-    await supabase.from('events').insert({
-      user_id: user.id,
-      event_type: eventType,
-      metadata: metadata ?? null,
-    })
+    const { error } = await supabase
+      .from('events')
+      .insert(buildEventRow(user.id, eventType, metadata))
+
+    if (error) {
+      // Solo código/tipo de error: nunca el payload ni datos del usuario.
+      console.warn('[funnel-events] no se pudo guardar el evento', {
+        event: eventType,
+        code: error.code ?? 'unknown',
+      })
+    }
   } catch {
     // Telemetría no crítica: nunca interrumpir la experiencia del usuario.
   }

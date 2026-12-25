@@ -1,0 +1,131 @@
+{
+  "eventsTable": "events",
+  "eventsColumns": ["id", "user_id", "event_type", "metadata", "created_at"],
+  "insertColumns": ["user_id", "event_type", "metadata"],
+  "kpiEvents": [
+    "signup",
+    "upload",
+    "analysis_started",
+    "analysis_completed",
+    "analysis_failed",
+    "report_viewed",
+    "report_downloaded",
+    "claim_letter_generated",
+    "payment_succeeded",
+    "credits_purchased",
+    "claim_marked"
+  ],
+  "frontendEvents": {
+    "signup": {
+      "kpi": "signup",
+      "mode": "action",
+      "properties": ["method", "email_confirmation_pending"],
+      "when": "Tras signUp sin error (validación zod ya pasó). Con confirmación de email pendiente no hay sesión, por lo que el insert en events solo ocurre si Supabase devuelve sesión."
+    },
+    "upload": {
+      "kpi": "upload",
+      "mode": "action",
+      "properties": ["analysis_id", "format", "plan"],
+      "when": "Tras subir el archivo cifrado a Storage y crear la fila de analyses."
+    },
+    "analysis_started": {
+      "kpi": "analysis_started",
+      "mode": "action",
+      "properties": ["analysis_id", "format", "plan"],
+      "when": "Tras POST /v1/analyze aceptado (202) por analysis-svc; no al inicio del handler."
+    },
+    "report_viewed": {
+      "kpi": "report_viewed",
+      "mode": "view",
+      "properties": ["analysis_id"],
+      "when": "Al abrir el detalle de un análisis con reporte desbloqueado; deduplicado por análisis y sesión de navegador."
+    },
+    "report_downloaded": {
+      "kpi": "report_downloaded",
+      "mode": "action",
+      "properties": ["analysis_id", "format"],
+      "when": "Tras generar el archivo del reporte y disparar la descarga."
+    },
+    "claim_letter_generated": {
+      "kpi": "claim_letter_generated",
+      "mode": "action",
+      "properties": ["analysis_id", "format", "findings"],
+      "when": "Tras generar la carta de reclamo (PDF/DOCX/HTML) y disparar la descarga."
+    },
+    "claim_marked": {
+      "kpi": "claim_marked",
+      "mode": "action",
+      "properties": ["analysis_id", "status"],
+      "when": "Tras guardar el estado en claim_tracking (upsert sin error). Reemplaza al legacy claim_status_changed."
+    },
+    "report_shared": {
+      "kpi": null,
+      "mode": "action",
+      "properties": ["analysis_id", "method"],
+      "when": "Tras compartir/copiar el enlace del reporte."
+    },
+    "payment_initiated": {
+      "kpi": null,
+      "mode": "action",
+      "properties": ["plan", "amount_clp"],
+      "when": "Tras crear la preferencia de pago y validar la URL de MercadoPago."
+    }
+  },
+  "backendConfirmedKpiEvents": {
+    "analysis_completed": {
+      "owner": "motor-analisis",
+      "source": "analysis-svc worker -> SupabaseAnalysisRepository.updateResult (transición a status completed/awaiting_payment)"
+    },
+    "analysis_failed": {
+      "owner": "motor-analisis",
+      "source": "analysis-svc worker -> failTerminal / markAnalysisFailed (transición a status error)"
+    },
+    "payment_succeeded": {
+      "owner": "pagos-plataforma",
+      "source": "payment-svc webhook -> ProcessWebhookUseCase (confirm_order_paid / markCompleted de unlock)"
+    },
+    "credits_purchased": {
+      "owner": "pagos-plataforma",
+      "source": "payment-svc webhook -> confirm_order_paid (RPC que acredita créditos) o RPC/trigger SQL"
+    }
+  },
+  "legacyAliases": {
+    "claim_status_changed": "claim_marked",
+    "payment_success": "payment_succeeded",
+    "payment_received": "payment_succeeded",
+    "credit_purchased": "credits_purchased",
+    "user_registered": "signup"
+  },
+  "forbiddenPropertyKeys": [
+    "name",
+    "full_name",
+    "user_name",
+    "business_name",
+    "email",
+    "rut",
+    "tax_id",
+    "phone",
+    "address",
+    "document",
+    "document_number",
+    "account_number",
+    "card_number",
+    "balance",
+    "saldo",
+    "amount",
+    "amounts",
+    "recoverable",
+    "transactions",
+    "raw_data",
+    "statement",
+    "statement_text",
+    "file_name",
+    "file_url",
+    "storage_path",
+    "notes",
+    "comment",
+    "description",
+    "detail",
+    "title"
+  ]
+}

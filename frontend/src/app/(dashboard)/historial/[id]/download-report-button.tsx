@@ -2,6 +2,7 @@
 
 import { FileDown, Loader2 } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { formatCLP, getAnomalyTypeLabel, getSeverityLabel } from '@/lib/utils'
 import { escapeXml } from '@/lib/security'
 import { SEVERITY } from '@/lib/constants'
@@ -309,7 +310,17 @@ ${cobroCards}
         a.click()
         URL.revokeObjectURL(url)
       }
+      // Eventos de éxito real: solo se emiten después de generar el archivo y
+      // disparar la descarga (si la generación lanza, no se emite ninguno).
       void trackEvent('report_downloaded', { analysis_id: analysis.id, format })
+      void trackEvent('claim_letter_generated', {
+        analysis_id: analysis.id,
+        format,
+        findings: anomalies.length,
+      })
+    } catch {
+      // Generación fallida: no se emitió ningún evento de éxito.
+      toast.error('No pudimos generar la carta. Intenta nuevamente.')
     } finally {
       setLoading(false)
     }

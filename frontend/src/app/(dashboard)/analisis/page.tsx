@@ -34,6 +34,7 @@ import { createClient } from '@/lib/supabase/client'
 import { submitAnalysis, NoCreditsError, AnalysisFailedError } from '@/application/submit-analysis'
 import { buildAnalysisInsights } from '@/lib/analysis-insights'
 import { trackEvent } from '@/lib/product-events'
+import { statementFormatFromFile } from '@/domain/funnel-events'
 import type { AnalysisRunResponse } from '@/domain'
 
 type Step = 'upload' | 'analyzing' | 'done'
@@ -197,10 +198,8 @@ function AnalisisPageContent() {
 
     const controller = new AbortController()
     abortRef.current = controller
-    void trackEvent('analysis_started', {
-      file_type: file.type || 'desconocido',
-      plan: isPlatino ? 'platino' : 'creditos',
-    })
+    const format = statementFormatFromFile(file)
+    const plan = isPlatino ? 'platino' : 'credits'
 
     const interval = setInterval(() => {
       setCurrentAnalysisStep((prev) => {
@@ -232,6 +231,14 @@ function AnalisisPageContent() {
         userId: user.id,
         isPlatino,
         signal: controller.signal,
+        // `upload`: archivo cifrado subido + fila de análisis creada.
+        onUploaded: (analysisId) => {
+          void trackEvent('upload', { analysis_id: analysisId, format, plan })
+        },
+        // `analysis_started`: el job fue aceptado y encolado por analysis-svc.
+        onQueued: (analysisId) => {
+          void trackEvent('analysis_started', { analysis_id: analysisId, format, plan })
+        },
       })
 
       if (cancelledRef.current) return
@@ -257,13 +264,8 @@ function AnalisisPageContent() {
       // Refrescar el layout del servidor para que el saldo de créditos y el
       // historial reflejen el análisis recién ejecutado.
       router.refresh()
-      void trackEvent('analysis_completed', {
-        analysis_id: analysisResult.analysisId,
-        findings: analysisResult.anomaliesCount,
-        recoverable: analysisResult.recoverableAmount,
-        bank: analysisResult.bank,
-        awaiting_payment: awaitingPayment,
-      })
+      // `analysis_completed` NO se emite desde el browser: el estado terminal
+      // lo confirma el worker de analysis-svc (ver funnel-events-baseline.md).
       toast.success(
         awaitingPayment
           ? 'Análisis listo. Revisa el reporte para desbloquearlo.'
@@ -273,7 +275,6 @@ function AnalisisPageContent() {
       if (cancelledRef.current) return
 
       if (err instanceof NoCreditsError) {
-        void trackEvent('analysis_failed', { reason: 'no_credits' })
         toast.error('No tienes créditos disponibles. Compra un plan para continuar.')
         setStep('upload')
         router.push('/precios')
@@ -282,10 +283,6 @@ function AnalisisPageContent() {
 
       if (err instanceof AnalysisFailedError) {
         const timedOut = /abort/i.test(err.message)
-        void trackEvent('analysis_failed', {
-          reason: timedOut ? 'timeout' : 'service_error',
-          analysis_id: err.analysisId,
-        })
         setResult({
           analysisId: err.analysisId,
           status: 'failed',
@@ -309,7 +306,6 @@ function AnalisisPageContent() {
         return
       }
 
-      void trackEvent('analysis_failed', { reason: 'unexpected' })
       toast.error(err instanceof Error ? err.message : 'Error al analizar el archivo')
       setStep('upload')
     } finally {

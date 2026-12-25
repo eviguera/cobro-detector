@@ -79,4 +79,76 @@ describe('submitAnalysis — cobro de créditos en el backend', () => {
     await expect(submitAnalysis(params())).rejects.toThrow('aborted')
     expect(storage.markAnalysisFailed).not.toHaveBeenCalled()
   })
+
+  it('invoca onUploaded tras subir y crear la fila, y onQueued solo tras encolar', async () => {
+    const order: string[] = []
+    analysisApi.runAnalysis.mockImplementation(
+      async (
+        _id: string,
+        _encryption: unknown,
+        _signal: AbortSignal | undefined,
+        onQueued?: () => void,
+      ) => {
+        order.push('runAnalysis:start')
+        onQueued?.()
+        order.push('runAnalysis:end')
+        return { analysisId: 'analysis-1' }
+      },
+    )
+    storage.uploadFileToStorage.mockImplementation(async () => {
+      order.push('upload')
+      return UPLOAD
+    })
+    storage.createAnalysisRecord.mockImplementation(async () => {
+      order.push('createRecord')
+      return 'analysis-1'
+    })
+
+    await submitAnalysis({
+      ...params(),
+      onUploaded: (analysisId) => order.push(`onUploaded:${analysisId}`),
+      onQueued: (analysisId) => order.push(`onQueued:${analysisId}`),
+    })
+
+    expect(order).toEqual([
+      'upload',
+      'createRecord',
+      'onUploaded:analysis-1',
+      'runAnalysis:start',
+      'onQueued:analysis-1',
+      'runAnalysis:end',
+    ])
+    expect(analysisApi.runAnalysis).toHaveBeenCalledWith(
+      'analysis-1',
+      expect.objectContaining({ storagePath: 'user-1/x.pdf' }),
+      undefined,
+      expect.any(Function),
+    )
+  })
+
+  it('un error en onUploaded u onQueued no rompe el análisis', async () => {
+    analysisApi.runAnalysis.mockImplementation(
+      async (
+        _id: string,
+        _encryption: unknown,
+        _signal: AbortSignal | undefined,
+        onQueued?: () => void,
+      ) => {
+        onQueued?.()
+        return { analysisId: 'analysis-1' }
+      },
+    )
+
+    await expect(
+      submitAnalysis({
+        ...params(),
+        onUploaded: () => {
+          throw new Error('analytics down')
+        },
+        onQueued: () => {
+          throw new Error('analytics down')
+        },
+      }),
+    ).resolves.toEqual({ analysisId: 'analysis-1' })
+  })
 })
