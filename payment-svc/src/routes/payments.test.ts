@@ -2,7 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import Fastify from 'fastify'
 
 // Permite simular una caída dura de Supabase desde el test de /health.
-const healthState = vi.hoisted(() => ({ throwOnQuery: false, dbError: null as null | { message: string } }))
+const healthState = vi.hoisted(() => ({
+  throwOnQuery: false,
+  dbError: null as null | { message: string },
+  abortSignalMock: vi.fn(),
+  retryMock: vi.fn(),
+}))
 // Monto que el servidor lee de analyses.recoverable_amount (fuente de verdad).
 const analysisState = vi.hoisted(() => ({
   recoverableAmount: 50000,
@@ -83,6 +88,9 @@ vi.mock('../infrastructure/adapters/supabase-client.js', () => ({
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
+          // /health acota el chequeo (timeout + sin retries) antes de limit.
+          abortSignal: healthState.abortSignalMock.mockReturnThis(),
+          retry: healthState.retryMock.mockReturnThis(),
           // /health usa query -> select -> limit antes de resolver.
           limit: vi.fn().mockResolvedValue({ error: healthState.dbError }),
           single: vi.fn().mockResolvedValue(
@@ -156,6 +164,18 @@ describe('Payment Routes', () => {
       checks: { supabase: 'ok', mercadopago: 'configured' },
     })
     expect(body).toHaveProperty('timestamp')
+  })
+
+  it('GET /health acota el chequeo de Supabase con timeout y sin retries', async () => {
+    vi.stubEnv('MERCADOPAGO_ACCESS_TOKEN', 'APP_USR-test')
+    healthState.abortSignalMock.mockClear()
+    healthState.retryMock.mockClear()
+
+    const res = await app.inject({ method: 'GET', url: '/health' })
+
+    expect(res.statusCode).toBe(200)
+    expect(healthState.abortSignalMock).toHaveBeenCalledWith(expect.any(AbortSignal))
+    expect(healthState.retryMock).toHaveBeenCalledWith(false)
   })
 
   it('GET /health devuelve 503 si Supabase responde con error', async () => {

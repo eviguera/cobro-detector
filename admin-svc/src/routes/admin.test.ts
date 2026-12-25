@@ -69,12 +69,16 @@ vi.mock('../infrastructure/adapters/supabase-client.js', () => {
         select: vi.fn((_columns: string, _options?: any) => {
           const res = resultForTable(table)
           const promise = Promise.resolve(res)
-          return Object.assign(promise, {
-            eq: vi.fn(() => promise),
+          const query = Object.assign(promise, {
+            eq: vi.fn(() => query),
+            // /health acota el chequeo (timeout + sin retries) antes de limit.
+            abortSignal: vi.fn(() => query),
+            retry: vi.fn(() => query),
             // /health usa query -> select -> limit antes de resolver.
-            limit: vi.fn(() => promise),
+            limit: vi.fn(() => query),
             maybeSingle: vi.fn(() => Promise.resolve({ data: { is_admin: true }, error: null })),
           })
+          return query
         }),
       })),
       rpc: vi.fn((name: string) => {
@@ -171,7 +175,20 @@ describe('admin routes', () => {
 
       expect(res.statusCode).toBe(200)
       const body = JSON.parse(res.body)
-      expect(body).toMatchObject({ status: 'ok', service: 'admin-svc' })
+      expect(body).toMatchObject({ status: 'ok', service: 'admin-svc', checks: { supabase: 'ok' } })
+      expect(body).toHaveProperty('timestamp')
+    })
+
+    // Regresión: un error de PostgREST devolvía 'degraded' + HTTP 200 (falso
+    // positivo de salud). Debe ser 'down' + 503, igual que el resto de servicios.
+    it('returns 503 when Supabase responds with an error', async () => {
+      mockState.state.current!.failingTable = 'profiles'
+
+      const res = await app.inject({ method: 'GET', url: '/health' })
+
+      expect(res.statusCode).toBe(503)
+      const body = JSON.parse(res.body)
+      expect(body).toMatchObject({ status: 'down', service: 'admin-svc', checks: { supabase: 'down' } })
       expect(body).toHaveProperty('timestamp')
     })
   })
