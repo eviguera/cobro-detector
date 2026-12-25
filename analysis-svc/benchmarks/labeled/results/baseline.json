@@ -34,17 +34,17 @@
     "aiPath": "Sin IA: Provider determinístico devuelve { anomalies: [], summary: \"\", degraded: true }; en producción, si GROQ_API_KEY está ausente GroqAiAdapter lanza al construir el cliente y PipelineService captura la excepción, y si está vacía devuelve degraded. En ambos casos no hay anomalías de IA y corren solo las reglas determinísticas. Este benchmark no ejecuta ninguna llamada de red."
   },
   "totals": {
-    "tp": 38,
-    "fp": 15,
-    "fn": 2,
-    "precision": 0.7169811320754716,
-    "recall": 0.95,
-    "f1": 0.8172043010752688,
-    "fpRate": 0.2830188679245283,
+    "tp": 40,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1,
+    "recall": 1,
+    "f1": 1,
+    "fpRate": 0,
     "cases": 40,
     "failedCases": 0,
     "expected": 40,
-    "predicted": 53,
+    "predicted": 40,
     "detectedBankMismatches": 0
   },
   "byBank": [
@@ -52,181 +52,181 @@
       "bank": "Banco Santander",
       "cases": 4,
       "expected": 4,
-      "predicted": 6,
+      "predicted": 4,
       "tp": 4,
-      "fp": 2,
+      "fp": 0,
       "fn": 0,
-      "precision": 0.6666666666666666,
+      "precision": 1,
       "recall": 1,
-      "f1": 0.8,
-      "fpRate": 0.3333333333333333
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "bank": "BCI",
       "cases": 4,
       "expected": 4,
-      "predicted": 5,
+      "predicted": 4,
       "tp": 4,
-      "fp": 1,
+      "fp": 0,
       "fn": 0,
-      "precision": 0.8,
+      "precision": 1,
       "recall": 1,
-      "f1": 0.888888888888889,
-      "fpRate": 0.2
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "bank": "Banco de Chile",
       "cases": 4,
       "expected": 5,
-      "predicted": 7,
-      "tp": 4,
-      "fp": 3,
-      "fn": 1,
-      "precision": 0.5714285714285714,
-      "recall": 0.8,
-      "f1": 0.6666666666666666,
-      "fpRate": 0.42857142857142855
+      "predicted": 5,
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "bank": "BancoEstado",
       "cases": 4,
       "expected": 3,
-      "predicted": 4,
+      "predicted": 3,
       "tp": 3,
-      "fp": 1,
+      "fp": 0,
       "fn": 0,
-      "precision": 0.75,
+      "precision": 1,
       "recall": 1,
-      "f1": 0.8571428571428571,
-      "fpRate": 0.25
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "bank": "Itaú",
       "cases": 4,
       "expected": 4,
-      "predicted": 5,
+      "predicted": 4,
       "tp": 4,
-      "fp": 1,
+      "fp": 0,
       "fn": 0,
-      "precision": 0.8,
+      "precision": 1,
       "recall": 1,
-      "f1": 0.888888888888889,
-      "fpRate": 0.2
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "bank": "Scotiabank",
       "cases": 4,
       "expected": 4,
       "predicted": 4,
-      "tp": 3,
-      "fp": 1,
-      "fn": 1,
-      "precision": 0.75,
-      "recall": 0.75,
-      "f1": 0.75,
-      "fpRate": 0.25
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "bank": "Banco Security",
       "cases": 4,
       "expected": 4,
-      "predicted": 7,
+      "predicted": 4,
       "tp": 4,
-      "fp": 3,
+      "fp": 0,
       "fn": 0,
-      "precision": 0.5714285714285714,
+      "precision": 1,
       "recall": 1,
-      "f1": 0.7272727272727273,
-      "fpRate": 0.42857142857142855
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "bank": "Banco Falabella",
       "cases": 4,
       "expected": 4,
-      "predicted": 5,
+      "predicted": 4,
       "tp": 4,
-      "fp": 1,
+      "fp": 0,
       "fn": 0,
-      "precision": 0.8,
+      "precision": 1,
       "recall": 1,
-      "f1": 0.888888888888889,
-      "fpRate": 0.2
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "bank": "Banco Ripley",
       "cases": 4,
       "expected": 4,
-      "predicted": 5,
+      "predicted": 4,
       "tp": 4,
-      "fp": 1,
+      "fp": 0,
       "fn": 0,
-      "precision": 0.8,
+      "precision": 1,
       "recall": 1,
-      "f1": 0.888888888888889,
-      "fpRate": 0.2
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "bank": "CorpBanca",
       "cases": 4,
       "expected": 4,
-      "predicted": 5,
+      "predicted": 4,
       "tp": 4,
-      "fp": 1,
+      "fp": 0,
       "fn": 0,
-      "precision": 0.8,
+      "precision": 1,
       "recall": 1,
-      "f1": 0.888888888888889,
-      "fpRate": 0.2
+      "f1": 1,
+      "fpRate": 0
     }
   ],
   "byType": [
     {
       "type": "duplicate_commission",
       "expected": 11,
-      "predicted": 13,
-      "tp": 10,
-      "fp": 3,
-      "fn": 1,
-      "precision": 0.7692307692307693,
-      "recall": 0.9090909090909091,
-      "f1": 0.8333333333333333,
-      "fpRate": 0.23076923076923078
+      "predicted": 11,
+      "tp": 11,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "type": "installment_error",
       "expected": 6,
-      "predicted": 8,
-      "tp": 5,
-      "fp": 3,
-      "fn": 1,
-      "precision": 0.625,
-      "recall": 0.8333333333333334,
-      "f1": 0.7142857142857143,
-      "fpRate": 0.375
+      "predicted": 6,
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "type": "duplicate_charge",
       "expected": 11,
-      "predicted": 14,
+      "predicted": 11,
       "tp": 11,
-      "fp": 3,
+      "fp": 0,
       "fn": 0,
-      "precision": 0.7857142857142857,
+      "precision": 1,
       "recall": 1,
-      "f1": 0.88,
-      "fpRate": 0.21428571428571427
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "type": "unknown_charge",
       "expected": 9,
-      "predicted": 15,
+      "predicted": 9,
       "tp": 9,
-      "fp": 6,
+      "fp": 0,
       "fn": 0,
-      "precision": 0.6,
+      "precision": 1,
       "recall": 1,
-      "f1": 0.7499999999999999,
-      "fpRate": 0.4
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "type": "incorrect_charge",
@@ -246,26 +246,26 @@
       "format": "csv",
       "cases": 26,
       "expected": 22,
-      "predicted": 36,
-      "tp": 21,
-      "fp": 15,
-      "fn": 1,
-      "precision": 0.5833333333333334,
-      "recall": 0.9545454545454546,
-      "f1": 0.7241379310344828,
-      "fpRate": 0.4166666666666667
+      "predicted": 22,
+      "tp": 22,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fpRate": 0
     },
     {
       "format": "xlsx",
       "cases": 8,
       "expected": 10,
-      "predicted": 9,
-      "tp": 9,
+      "predicted": 10,
+      "tp": 10,
       "fp": 0,
-      "fn": 1,
+      "fn": 0,
       "precision": 1,
-      "recall": 0.9,
-      "f1": 0.9473684210526316,
+      "recall": 1,
+      "f1": 1,
       "fpRate": 0
     },
     {
@@ -282,432 +282,8 @@
       "fpRate": 0
     }
   ],
-  "fpCauses": [
-    {
-      "cause": "unknown_charge · descriptor genérico legítimo",
-      "count": 6,
-      "explanation": "Regla 4 (`detectGenericCharges` en src/domain/anomaly-rules.ts): cualquier gasto ≥ $1.000 cuyo texto normalizado empiece con COM/CARGO/COBRO/SERV/FEE/ADM/TRF/TRANSF/TRANSACCION/OPERACION y tenga ≤3 tokens (o sin tokens alfabéticos de ≥4 letras) se emite como `unknown_charge`, aunque sea una clave legítima del banco (TRF 001234, SERVICIO DE AGUA, CARGO POR EMISION).",
-      "examples": [
-        {
-          "caseId": "chile-04",
-          "caseName": "Banco de Chile · CSV · FP: claves de sistema legítimas (TRF/SERVICIO/CARGO POR EMISION)",
-          "bank": "Banco de Chile",
-          "type": "unknown_charge",
-          "amount": 50000,
-          "title": "Cargo sin descripción clara: \"TRF 001234\"",
-          "dates": [
-            "2026-03-03"
-          ]
-        },
-        {
-          "caseId": "chile-04",
-          "caseName": "Banco de Chile · CSV · FP: claves de sistema legítimas (TRF/SERVICIO/CARGO POR EMISION)",
-          "bank": "Banco de Chile",
-          "type": "unknown_charge",
-          "amount": 15400,
-          "title": "Cargo sin descripción clara: \"SERVICIO DE AGUA\"",
-          "dates": [
-            "2026-03-04"
-          ]
-        },
-        {
-          "caseId": "chile-04",
-          "caseName": "Banco de Chile · CSV · FP: claves de sistema legítimas (TRF/SERVICIO/CARGO POR EMISION)",
-          "bank": "Banco de Chile",
-          "type": "unknown_charge",
-          "amount": 4900,
-          "title": "Cargo sin descripción clara: \"CARGO POR EMISION\"",
-          "dates": [
-            "2026-03-05"
-          ]
-        },
-        {
-          "caseId": "security-04",
-          "caseName": "Banco Security · CSV · FP: claves de sistema legítimas",
-          "bank": "Banco Security",
-          "type": "unknown_charge",
-          "amount": 80000,
-          "title": "Cargo sin descripción clara: \"TRF 001234\"",
-          "dates": [
-            "2026-03-03"
-          ]
-        },
-        {
-          "caseId": "security-04",
-          "caseName": "Banco Security · CSV · FP: claves de sistema legítimas",
-          "bank": "Banco Security",
-          "type": "unknown_charge",
-          "amount": 22000,
-          "title": "Cargo sin descripción clara: \"SERVICIO DE LUZ\"",
-          "dates": [
-            "2026-03-04"
-          ]
-        },
-        {
-          "caseId": "security-04",
-          "caseName": "Banco Security · CSV · FP: claves de sistema legítimas",
-          "bank": "Banco Security",
-          "type": "unknown_charge",
-          "amount": 3500,
-          "title": "Cargo sin descripción clara: \"CARGO POR EMISION\"",
-          "dates": [
-            "2026-03-05"
-          ]
-        }
-      ]
-    },
-    {
-      "cause": "duplicate_charge · mismo merchantKey y monto dentro de 10 días",
-      "count": 3,
-      "explanation": "Regla 2 (`detectDuplicateCharges`): agrupa por `merchantKey(description)` (primeros 3 tokens no-stopword, sin dígitos) + monto redondeado y clusteriza cargos a ≤10 días. No distingue compras legítimas repetidas del mismo comercio/monto, ni sucursales u operaciones distintas cuyo `merchantKey` colisiona por truncamiento a 3 tokens.",
-      "examples": [
-        {
-          "caseId": "bci-04",
-          "caseName": "BCI · CSV · FP: dos cafés legítimos con mismo monto",
-          "bank": "BCI",
-          "type": "duplicate_charge",
-          "amount": 3500,
-          "title": "Cobro duplicado: cafe sintetico",
-          "merchant": "cafe sintetico",
-          "dates": [
-            "2026-03-02",
-            "2026-03-04"
-          ]
-        },
-        {
-          "caseId": "scotiabank-04",
-          "caseName": "Scotiabank · CSV · FP: compra repetida legítima",
-          "bank": "Scotiabank",
-          "type": "duplicate_charge",
-          "amount": 3900,
-          "title": "Cobro duplicado: cafe sintetico",
-          "merchant": "cafe sintetico",
-          "dates": [
-            "2026-03-03",
-            "2026-03-05"
-          ]
-        },
-        {
-          "caseId": "corpbanca-04",
-          "caseName": "CorpBanca · CSV · FP: colisión de merchantKey en transferencias a distintos beneficiarios",
-          "bank": "CorpBanca",
-          "type": "duplicate_charge",
-          "amount": 45000,
-          "title": "Cobro duplicado: transferencia bancaria online",
-          "merchant": "transferencia bancaria online",
-          "dates": [
-            "2026-03-05"
-          ]
-        }
-      ]
-    },
-    {
-      "cause": "installment_error · merchantKey vacío/colisión en venta en cuotas e interés",
-      "count": 3,
-      "explanation": "Regla 3 (`detectInstallmentErrors`): si la descripción de la venta en cuotas no deja tokens (p. ej. \"VENTA EN CUOTAS SIN INTERES\"), `merchantKey` es \"\" y la condición `merchant === \"\"` lo hace coincidir con cualquier interés del mismo mes. Además el emparejamiento exige igualdad exacta de `merchantKey`, por lo que variantes de glosa pueden no emparejar (FN).",
-      "examples": [
-        {
-          "caseId": "santander-04",
-          "caseName": "Banco Santander · CSV · FP: comisiones legítimas con OP distinta + venta en cuotas sin comercio",
-          "bank": "Banco Santander",
-          "type": "installment_error",
-          "amount": 9800,
-          "title": "Intereses en venta sin interés",
-          "dates": [
-            "2026-03-20"
-          ]
-        },
-        {
-          "caseId": "itau-04",
-          "caseName": "Itaú · CSV · FP: venta en cuotas sin comercio + interés del mismo mes",
-          "bank": "Itaú",
-          "type": "installment_error",
-          "amount": 7500,
-          "title": "Intereses en venta sin interés",
-          "dates": [
-            "2026-03-12"
-          ]
-        },
-        {
-          "caseId": "ripley-04",
-          "caseName": "Banco Ripley · CSV · FP: venta en cuotas sin comercio + interés del mismo mes",
-          "bank": "Banco Ripley",
-          "type": "installment_error",
-          "amount": 4800,
-          "title": "Intereses en venta sin interés",
-          "dates": [
-            "2026-03-14"
-          ]
-        }
-      ]
-    },
-    {
-      "cause": "duplicate_commission · comisiones legítimas de operaciones distintas",
-      "count": 2,
-      "explanation": "Regla 1 (`detectDuplicateCommissions`): agrupa por mes + `merchantKey` + `Math.round(|monto|/100)` y marca como duplicadas todas las comisiones del grupo salvo la primera. Los números de operación (OP 1001/OP 1002) se eliminan en `merchantKey`, por lo que dos comisiones legítimas de operaciones distintas se ven idénticas.",
-      "examples": [
-        {
-          "caseId": "santander-04",
-          "caseName": "Banco Santander · CSV · FP: comisiones legítimas con OP distinta + venta en cuotas sin comercio",
-          "bank": "Banco Santander",
-          "type": "duplicate_commission",
-          "amount": 12000,
-          "title": "Comisión de crédito cobrada 2 veces",
-          "merchant": "santander",
-          "dates": [
-            "2026-03-03",
-            "2026-03-18"
-          ]
-        },
-        {
-          "caseId": "falabella-04",
-          "caseName": "Banco Falabella · CSV · FP: comisiones legítimas con OP distinta",
-          "bank": "Banco Falabella",
-          "type": "duplicate_commission",
-          "amount": 9000,
-          "title": "Comisión de crédito cobrada 2 veces",
-          "merchant": "falabella",
-          "dates": [
-            "2026-03-03",
-            "2026-03-19"
-          ]
-        }
-      ]
-    },
-    {
-      "cause": "duplicate_commission · bucket /100 y tolerancia 1% agrupan montos distintos",
-      "count": 1,
-      "explanation": "Regla 1 (`detectDuplicateCommissions`): la clave de grupo usa `Math.round(|monto|/100)` y luego valida con `amountsClose` (diferencia ≤ max(1, 1% del monto)). Dos comisiones de montos distintos dentro del mismo bucket de $100 y del 1% se tratan como el mismo cobro unitario y se suma como recuperable el monto de la segunda.",
-      "examples": [
-        {
-          "caseId": "estado-04",
-          "caseName": "BancoEstado · CSV · FP: comisiones de montos distintos en el mismo bucket de $100",
-          "bank": "BancoEstado",
-          "type": "duplicate_commission",
-          "amount": 5049,
-          "title": "Comisión de crédito cobrada 2 veces",
-          "merchant": "banco estado",
-          "dates": [
-            "2026-03-03",
-            "2026-03-17"
-          ]
-        }
-      ]
-    }
-  ],
-  "top5FpCauses": [
-    {
-      "cause": "unknown_charge · descriptor genérico legítimo",
-      "count": 6,
-      "explanation": "Regla 4 (`detectGenericCharges` en src/domain/anomaly-rules.ts): cualquier gasto ≥ $1.000 cuyo texto normalizado empiece con COM/CARGO/COBRO/SERV/FEE/ADM/TRF/TRANSF/TRANSACCION/OPERACION y tenga ≤3 tokens (o sin tokens alfabéticos de ≥4 letras) se emite como `unknown_charge`, aunque sea una clave legítima del banco (TRF 001234, SERVICIO DE AGUA, CARGO POR EMISION).",
-      "examples": [
-        {
-          "caseId": "chile-04",
-          "caseName": "Banco de Chile · CSV · FP: claves de sistema legítimas (TRF/SERVICIO/CARGO POR EMISION)",
-          "bank": "Banco de Chile",
-          "type": "unknown_charge",
-          "amount": 50000,
-          "title": "Cargo sin descripción clara: \"TRF 001234\"",
-          "dates": [
-            "2026-03-03"
-          ]
-        },
-        {
-          "caseId": "chile-04",
-          "caseName": "Banco de Chile · CSV · FP: claves de sistema legítimas (TRF/SERVICIO/CARGO POR EMISION)",
-          "bank": "Banco de Chile",
-          "type": "unknown_charge",
-          "amount": 15400,
-          "title": "Cargo sin descripción clara: \"SERVICIO DE AGUA\"",
-          "dates": [
-            "2026-03-04"
-          ]
-        },
-        {
-          "caseId": "chile-04",
-          "caseName": "Banco de Chile · CSV · FP: claves de sistema legítimas (TRF/SERVICIO/CARGO POR EMISION)",
-          "bank": "Banco de Chile",
-          "type": "unknown_charge",
-          "amount": 4900,
-          "title": "Cargo sin descripción clara: \"CARGO POR EMISION\"",
-          "dates": [
-            "2026-03-05"
-          ]
-        },
-        {
-          "caseId": "security-04",
-          "caseName": "Banco Security · CSV · FP: claves de sistema legítimas",
-          "bank": "Banco Security",
-          "type": "unknown_charge",
-          "amount": 80000,
-          "title": "Cargo sin descripción clara: \"TRF 001234\"",
-          "dates": [
-            "2026-03-03"
-          ]
-        },
-        {
-          "caseId": "security-04",
-          "caseName": "Banco Security · CSV · FP: claves de sistema legítimas",
-          "bank": "Banco Security",
-          "type": "unknown_charge",
-          "amount": 22000,
-          "title": "Cargo sin descripción clara: \"SERVICIO DE LUZ\"",
-          "dates": [
-            "2026-03-04"
-          ]
-        },
-        {
-          "caseId": "security-04",
-          "caseName": "Banco Security · CSV · FP: claves de sistema legítimas",
-          "bank": "Banco Security",
-          "type": "unknown_charge",
-          "amount": 3500,
-          "title": "Cargo sin descripción clara: \"CARGO POR EMISION\"",
-          "dates": [
-            "2026-03-05"
-          ]
-        }
-      ]
-    },
-    {
-      "cause": "duplicate_charge · mismo merchantKey y monto dentro de 10 días",
-      "count": 3,
-      "explanation": "Regla 2 (`detectDuplicateCharges`): agrupa por `merchantKey(description)` (primeros 3 tokens no-stopword, sin dígitos) + monto redondeado y clusteriza cargos a ≤10 días. No distingue compras legítimas repetidas del mismo comercio/monto, ni sucursales u operaciones distintas cuyo `merchantKey` colisiona por truncamiento a 3 tokens.",
-      "examples": [
-        {
-          "caseId": "bci-04",
-          "caseName": "BCI · CSV · FP: dos cafés legítimos con mismo monto",
-          "bank": "BCI",
-          "type": "duplicate_charge",
-          "amount": 3500,
-          "title": "Cobro duplicado: cafe sintetico",
-          "merchant": "cafe sintetico",
-          "dates": [
-            "2026-03-02",
-            "2026-03-04"
-          ]
-        },
-        {
-          "caseId": "scotiabank-04",
-          "caseName": "Scotiabank · CSV · FP: compra repetida legítima",
-          "bank": "Scotiabank",
-          "type": "duplicate_charge",
-          "amount": 3900,
-          "title": "Cobro duplicado: cafe sintetico",
-          "merchant": "cafe sintetico",
-          "dates": [
-            "2026-03-03",
-            "2026-03-05"
-          ]
-        },
-        {
-          "caseId": "corpbanca-04",
-          "caseName": "CorpBanca · CSV · FP: colisión de merchantKey en transferencias a distintos beneficiarios",
-          "bank": "CorpBanca",
-          "type": "duplicate_charge",
-          "amount": 45000,
-          "title": "Cobro duplicado: transferencia bancaria online",
-          "merchant": "transferencia bancaria online",
-          "dates": [
-            "2026-03-05"
-          ]
-        }
-      ]
-    },
-    {
-      "cause": "installment_error · merchantKey vacío/colisión en venta en cuotas e interés",
-      "count": 3,
-      "explanation": "Regla 3 (`detectInstallmentErrors`): si la descripción de la venta en cuotas no deja tokens (p. ej. \"VENTA EN CUOTAS SIN INTERES\"), `merchantKey` es \"\" y la condición `merchant === \"\"` lo hace coincidir con cualquier interés del mismo mes. Además el emparejamiento exige igualdad exacta de `merchantKey`, por lo que variantes de glosa pueden no emparejar (FN).",
-      "examples": [
-        {
-          "caseId": "santander-04",
-          "caseName": "Banco Santander · CSV · FP: comisiones legítimas con OP distinta + venta en cuotas sin comercio",
-          "bank": "Banco Santander",
-          "type": "installment_error",
-          "amount": 9800,
-          "title": "Intereses en venta sin interés",
-          "dates": [
-            "2026-03-20"
-          ]
-        },
-        {
-          "caseId": "itau-04",
-          "caseName": "Itaú · CSV · FP: venta en cuotas sin comercio + interés del mismo mes",
-          "bank": "Itaú",
-          "type": "installment_error",
-          "amount": 7500,
-          "title": "Intereses en venta sin interés",
-          "dates": [
-            "2026-03-12"
-          ]
-        },
-        {
-          "caseId": "ripley-04",
-          "caseName": "Banco Ripley · CSV · FP: venta en cuotas sin comercio + interés del mismo mes",
-          "bank": "Banco Ripley",
-          "type": "installment_error",
-          "amount": 4800,
-          "title": "Intereses en venta sin interés",
-          "dates": [
-            "2026-03-14"
-          ]
-        }
-      ]
-    },
-    {
-      "cause": "duplicate_commission · comisiones legítimas de operaciones distintas",
-      "count": 2,
-      "explanation": "Regla 1 (`detectDuplicateCommissions`): agrupa por mes + `merchantKey` + `Math.round(|monto|/100)` y marca como duplicadas todas las comisiones del grupo salvo la primera. Los números de operación (OP 1001/OP 1002) se eliminan en `merchantKey`, por lo que dos comisiones legítimas de operaciones distintas se ven idénticas.",
-      "examples": [
-        {
-          "caseId": "santander-04",
-          "caseName": "Banco Santander · CSV · FP: comisiones legítimas con OP distinta + venta en cuotas sin comercio",
-          "bank": "Banco Santander",
-          "type": "duplicate_commission",
-          "amount": 12000,
-          "title": "Comisión de crédito cobrada 2 veces",
-          "merchant": "santander",
-          "dates": [
-            "2026-03-03",
-            "2026-03-18"
-          ]
-        },
-        {
-          "caseId": "falabella-04",
-          "caseName": "Banco Falabella · CSV · FP: comisiones legítimas con OP distinta",
-          "bank": "Banco Falabella",
-          "type": "duplicate_commission",
-          "amount": 9000,
-          "title": "Comisión de crédito cobrada 2 veces",
-          "merchant": "falabella",
-          "dates": [
-            "2026-03-03",
-            "2026-03-19"
-          ]
-        }
-      ]
-    },
-    {
-      "cause": "duplicate_commission · bucket /100 y tolerancia 1% agrupan montos distintos",
-      "count": 1,
-      "explanation": "Regla 1 (`detectDuplicateCommissions`): la clave de grupo usa `Math.round(|monto|/100)` y luego valida con `amountsClose` (diferencia ≤ max(1, 1% del monto)). Dos comisiones de montos distintos dentro del mismo bucket de $100 y del 1% se tratan como el mismo cobro unitario y se suma como recuperable el monto de la segunda.",
-      "examples": [
-        {
-          "caseId": "estado-04",
-          "caseName": "BancoEstado · CSV · FP: comisiones de montos distintos en el mismo bucket de $100",
-          "bank": "BancoEstado",
-          "type": "duplicate_commission",
-          "amount": 5049,
-          "title": "Comisión de crédito cobrada 2 veces",
-          "merchant": "banco estado",
-          "dates": [
-            "2026-03-03",
-            "2026-03-17"
-          ]
-        }
-      ]
-    }
-  ],
+  "fpCauses": [],
+  "top5FpCauses": [],
   "cases": [
     {
       "id": "santander-01",
@@ -832,74 +408,14 @@
       "detectedBank": "Banco Santander",
       "detectedBankMatches": true,
       "expectedCount": 0,
-      "predictedCount": 2,
+      "predictedCount": 0,
       "tp": 0,
-      "fp": 2,
+      "fp": 0,
       "fn": 0,
       "failed": false,
-      "falsePositives": [
-        {
-          "type": "installment_error",
-          "amount": 9800,
-          "title": "Intereses en venta sin interés",
-          "severity": "high",
-          "confidence": 62,
-          "dates": [
-            "2026-03-20"
-          ],
-          "evidenceAmounts": [
-            9800
-          ]
-        },
-        {
-          "type": "duplicate_commission",
-          "amount": 12000,
-          "title": "Comisión de crédito cobrada 2 veces",
-          "severity": "medium",
-          "confidence": 68,
-          "merchant": "santander",
-          "dates": [
-            "2026-03-03",
-            "2026-03-18"
-          ],
-          "evidenceAmounts": [
-            12000,
-            12000
-          ]
-        }
-      ],
+      "falsePositives": [],
       "unmatchedExpected": [],
-      "predicted": [
-        {
-          "type": "installment_error",
-          "amount": 9800,
-          "title": "Intereses en venta sin interés",
-          "severity": "high",
-          "confidence": 62,
-          "dates": [
-            "2026-03-20"
-          ],
-          "evidenceAmounts": [
-            9800
-          ]
-        },
-        {
-          "type": "duplicate_commission",
-          "amount": 12000,
-          "title": "Comisión de crédito cobrada 2 veces",
-          "severity": "medium",
-          "confidence": 68,
-          "merchant": "santander",
-          "dates": [
-            "2026-03-03",
-            "2026-03-18"
-          ],
-          "evidenceAmounts": [
-            12000,
-            12000
-          ]
-        }
-      ]
+      "predicted": []
     },
     {
       "id": "bci-01",
@@ -1024,48 +540,14 @@
       "detectedBank": "BCI",
       "detectedBankMatches": true,
       "expectedCount": 0,
-      "predictedCount": 1,
+      "predictedCount": 0,
       "tp": 0,
-      "fp": 1,
+      "fp": 0,
       "fn": 0,
       "failed": false,
-      "falsePositives": [
-        {
-          "type": "duplicate_charge",
-          "amount": 3500,
-          "title": "Cobro duplicado: cafe sintetico",
-          "severity": "medium",
-          "confidence": 62,
-          "merchant": "cafe sintetico",
-          "dates": [
-            "2026-03-02",
-            "2026-03-04"
-          ],
-          "evidenceAmounts": [
-            3500,
-            3500
-          ]
-        }
-      ],
+      "falsePositives": [],
       "unmatchedExpected": [],
-      "predicted": [
-        {
-          "type": "duplicate_charge",
-          "amount": 3500,
-          "title": "Cobro duplicado: cafe sintetico",
-          "severity": "medium",
-          "confidence": 62,
-          "merchant": "cafe sintetico",
-          "dates": [
-            "2026-03-02",
-            "2026-03-04"
-          ],
-          "evidenceAmounts": [
-            3500,
-            3500
-          ]
-        }
-      ]
+      "predicted": []
     },
     {
       "id": "chile-01",
@@ -1090,7 +572,7 @@
           "title": "Comisión de crédito cobrada 2 veces",
           "severity": "high",
           "confidence": 92,
-          "merchant": "banco chile",
+          "merchant": "chile",
           "dates": [
             "2026-03-02"
           ],
@@ -1102,10 +584,10 @@
         {
           "type": "installment_error",
           "amount": 8500,
-          "title": "Intereses en venta sin interés: banco chile",
+          "title": "Intereses en venta sin interés: chile",
           "severity": "high",
           "confidence": 78,
-          "merchant": "banco chile",
+          "merchant": "chile",
           "dates": [
             "2026-03-09"
           ],
@@ -1171,20 +653,29 @@
       "detectedBank": "Banco de Chile",
       "detectedBankMatches": true,
       "expectedCount": 1,
-      "predictedCount": 0,
-      "tp": 0,
+      "predictedCount": 1,
+      "tp": 1,
       "fp": 0,
-      "fn": 1,
+      "fn": 0,
       "failed": false,
       "falsePositives": [],
-      "unmatchedExpected": [
+      "unmatchedExpected": [],
+      "predicted": [
         {
           "type": "installment_error",
           "amount": 7000,
-          "note": "interés cobrado en la venta en 6 cuotas sin interés"
+          "title": "Intereses en venta sin interés: chile",
+          "severity": "high",
+          "confidence": 78,
+          "merchant": "chile",
+          "dates": [
+            "2026-03-20"
+          ],
+          "evidenceAmounts": [
+            7000
+          ]
         }
-      ],
-      "predicted": []
+      ]
     },
     {
       "id": "chile-04",
@@ -1195,94 +686,14 @@
       "detectedBank": "Banco de Chile",
       "detectedBankMatches": true,
       "expectedCount": 0,
-      "predictedCount": 3,
+      "predictedCount": 0,
       "tp": 0,
-      "fp": 3,
+      "fp": 0,
       "fn": 0,
       "failed": false,
-      "falsePositives": [
-        {
-          "type": "unknown_charge",
-          "amount": 50000,
-          "title": "Cargo sin descripción clara: \"TRF 001234\"",
-          "severity": "low",
-          "confidence": 42,
-          "dates": [
-            "2026-03-03"
-          ],
-          "evidenceAmounts": [
-            50000
-          ]
-        },
-        {
-          "type": "unknown_charge",
-          "amount": 15400,
-          "title": "Cargo sin descripción clara: \"SERVICIO DE AGUA\"",
-          "severity": "low",
-          "confidence": 42,
-          "dates": [
-            "2026-03-04"
-          ],
-          "evidenceAmounts": [
-            15400
-          ]
-        },
-        {
-          "type": "unknown_charge",
-          "amount": 4900,
-          "title": "Cargo sin descripción clara: \"CARGO POR EMISION\"",
-          "severity": "low",
-          "confidence": 42,
-          "dates": [
-            "2026-03-05"
-          ],
-          "evidenceAmounts": [
-            4900
-          ]
-        }
-      ],
+      "falsePositives": [],
       "unmatchedExpected": [],
-      "predicted": [
-        {
-          "type": "unknown_charge",
-          "amount": 50000,
-          "title": "Cargo sin descripción clara: \"TRF 001234\"",
-          "severity": "low",
-          "confidence": 42,
-          "dates": [
-            "2026-03-03"
-          ],
-          "evidenceAmounts": [
-            50000
-          ]
-        },
-        {
-          "type": "unknown_charge",
-          "amount": 15400,
-          "title": "Cargo sin descripción clara: \"SERVICIO DE AGUA\"",
-          "severity": "low",
-          "confidence": 42,
-          "dates": [
-            "2026-03-04"
-          ],
-          "evidenceAmounts": [
-            15400
-          ]
-        },
-        {
-          "type": "unknown_charge",
-          "amount": 4900,
-          "title": "Cargo sin descripción clara: \"CARGO POR EMISION\"",
-          "severity": "low",
-          "confidence": 42,
-          "dates": [
-            "2026-03-05"
-          ],
-          "evidenceAmounts": [
-            4900
-          ]
-        }
-      ]
+      "predicted": []
     },
     {
       "id": "estado-01",
@@ -1393,48 +804,14 @@
       "detectedBank": "BancoEstado",
       "detectedBankMatches": true,
       "expectedCount": 0,
-      "predictedCount": 1,
+      "predictedCount": 0,
       "tp": 0,
-      "fp": 1,
+      "fp": 0,
       "fn": 0,
       "failed": false,
-      "falsePositives": [
-        {
-          "type": "duplicate_commission",
-          "amount": 5049,
-          "title": "Comisión de crédito cobrada 2 veces",
-          "severity": "medium",
-          "confidence": 68,
-          "merchant": "banco estado",
-          "dates": [
-            "2026-03-03",
-            "2026-03-17"
-          ],
-          "evidenceAmounts": [
-            5000,
-            5049
-          ]
-        }
-      ],
+      "falsePositives": [],
       "unmatchedExpected": [],
-      "predicted": [
-        {
-          "type": "duplicate_commission",
-          "amount": 5049,
-          "title": "Comisión de crédito cobrada 2 veces",
-          "severity": "medium",
-          "confidence": 68,
-          "merchant": "banco estado",
-          "dates": [
-            "2026-03-03",
-            "2026-03-17"
-          ],
-          "evidenceAmounts": [
-            5000,
-            5049
-          ]
-        }
-      ]
+      "predicted": []
     },
     {
       "id": "itau-01",
@@ -1558,42 +935,14 @@
       "detectedBank": "Itaú",
       "detectedBankMatches": true,
       "expectedCount": 0,
-      "predictedCount": 1,
+      "predictedCount": 0,
       "tp": 0,
-      "fp": 1,
+      "fp": 0,
       "fn": 0,
       "failed": false,
-      "falsePositives": [
-        {
-          "type": "installment_error",
-          "amount": 7500,
-          "title": "Intereses en venta sin interés",
-          "severity": "high",
-          "confidence": 62,
-          "dates": [
-            "2026-03-12"
-          ],
-          "evidenceAmounts": [
-            7500
-          ]
-        }
-      ],
+      "falsePositives": [],
       "unmatchedExpected": [],
-      "predicted": [
-        {
-          "type": "installment_error",
-          "amount": 7500,
-          "title": "Intereses en venta sin interés",
-          "severity": "high",
-          "confidence": 62,
-          "dates": [
-            "2026-03-12"
-          ],
-          "evidenceAmounts": [
-            7500
-          ]
-        }
-      ]
+      "predicted": []
     },
     {
       "id": "scotiabank-01",
@@ -1685,20 +1034,30 @@
       "detectedBank": "Scotiabank",
       "detectedBankMatches": true,
       "expectedCount": 1,
-      "predictedCount": 0,
-      "tp": 0,
+      "predictedCount": 1,
+      "tp": 1,
       "fp": 0,
-      "fn": 1,
+      "fn": 0,
       "failed": false,
       "falsePositives": [],
-      "unmatchedExpected": [
+      "unmatchedExpected": [],
+      "predicted": [
         {
           "type": "duplicate_commission",
           "amount": 9500,
-          "note": "segunda comisión idéntica de la misma operación"
+          "title": "Comisión de crédito cobrada 2 veces",
+          "severity": "high",
+          "confidence": 92,
+          "merchant": "scotiabank",
+          "dates": [
+            "2026-03-02"
+          ],
+          "evidenceAmounts": [
+            9500,
+            9500
+          ]
         }
-      ],
-      "predicted": []
+      ]
     },
     {
       "id": "scotiabank-04",
@@ -1709,48 +1068,14 @@
       "detectedBank": "Scotiabank",
       "detectedBankMatches": true,
       "expectedCount": 0,
-      "predictedCount": 1,
+      "predictedCount": 0,
       "tp": 0,
-      "fp": 1,
+      "fp": 0,
       "fn": 0,
       "failed": false,
-      "falsePositives": [
-        {
-          "type": "duplicate_charge",
-          "amount": 3900,
-          "title": "Cobro duplicado: cafe sintetico",
-          "severity": "medium",
-          "confidence": 62,
-          "merchant": "cafe sintetico",
-          "dates": [
-            "2026-03-03",
-            "2026-03-05"
-          ],
-          "evidenceAmounts": [
-            3900,
-            3900
-          ]
-        }
-      ],
+      "falsePositives": [],
       "unmatchedExpected": [],
-      "predicted": [
-        {
-          "type": "duplicate_charge",
-          "amount": 3900,
-          "title": "Cobro duplicado: cafe sintetico",
-          "severity": "medium",
-          "confidence": 62,
-          "merchant": "cafe sintetico",
-          "dates": [
-            "2026-03-03",
-            "2026-03-05"
-          ],
-          "evidenceAmounts": [
-            3900,
-            3900
-          ]
-        }
-      ]
+      "predicted": []
     },
     {
       "id": "security-01",
@@ -1874,94 +1199,14 @@
       "detectedBank": "Banco Security",
       "detectedBankMatches": true,
       "expectedCount": 0,
-      "predictedCount": 3,
+      "predictedCount": 0,
       "tp": 0,
-      "fp": 3,
+      "fp": 0,
       "fn": 0,
       "failed": false,
-      "falsePositives": [
-        {
-          "type": "unknown_charge",
-          "amount": 80000,
-          "title": "Cargo sin descripción clara: \"TRF 001234\"",
-          "severity": "low",
-          "confidence": 42,
-          "dates": [
-            "2026-03-03"
-          ],
-          "evidenceAmounts": [
-            80000
-          ]
-        },
-        {
-          "type": "unknown_charge",
-          "amount": 22000,
-          "title": "Cargo sin descripción clara: \"SERVICIO DE LUZ\"",
-          "severity": "low",
-          "confidence": 42,
-          "dates": [
-            "2026-03-04"
-          ],
-          "evidenceAmounts": [
-            22000
-          ]
-        },
-        {
-          "type": "unknown_charge",
-          "amount": 3500,
-          "title": "Cargo sin descripción clara: \"CARGO POR EMISION\"",
-          "severity": "low",
-          "confidence": 42,
-          "dates": [
-            "2026-03-05"
-          ],
-          "evidenceAmounts": [
-            3500
-          ]
-        }
-      ],
+      "falsePositives": [],
       "unmatchedExpected": [],
-      "predicted": [
-        {
-          "type": "unknown_charge",
-          "amount": 80000,
-          "title": "Cargo sin descripción clara: \"TRF 001234\"",
-          "severity": "low",
-          "confidence": 42,
-          "dates": [
-            "2026-03-03"
-          ],
-          "evidenceAmounts": [
-            80000
-          ]
-        },
-        {
-          "type": "unknown_charge",
-          "amount": 22000,
-          "title": "Cargo sin descripción clara: \"SERVICIO DE LUZ\"",
-          "severity": "low",
-          "confidence": 42,
-          "dates": [
-            "2026-03-04"
-          ],
-          "evidenceAmounts": [
-            22000
-          ]
-        },
-        {
-          "type": "unknown_charge",
-          "amount": 3500,
-          "title": "Cargo sin descripción clara: \"CARGO POR EMISION\"",
-          "severity": "low",
-          "confidence": 42,
-          "dates": [
-            "2026-03-05"
-          ],
-          "evidenceAmounts": [
-            3500
-          ]
-        }
-      ]
+      "predicted": []
     },
     {
       "id": "falabella-01",
@@ -2085,48 +1330,14 @@
       "detectedBank": "Banco Falabella",
       "detectedBankMatches": true,
       "expectedCount": 0,
-      "predictedCount": 1,
+      "predictedCount": 0,
       "tp": 0,
-      "fp": 1,
+      "fp": 0,
       "fn": 0,
       "failed": false,
-      "falsePositives": [
-        {
-          "type": "duplicate_commission",
-          "amount": 9000,
-          "title": "Comisión de crédito cobrada 2 veces",
-          "severity": "medium",
-          "confidence": 68,
-          "merchant": "falabella",
-          "dates": [
-            "2026-03-03",
-            "2026-03-19"
-          ],
-          "evidenceAmounts": [
-            9000,
-            9000
-          ]
-        }
-      ],
+      "falsePositives": [],
       "unmatchedExpected": [],
-      "predicted": [
-        {
-          "type": "duplicate_commission",
-          "amount": 9000,
-          "title": "Comisión de crédito cobrada 2 veces",
-          "severity": "medium",
-          "confidence": 68,
-          "merchant": "falabella",
-          "dates": [
-            "2026-03-03",
-            "2026-03-19"
-          ],
-          "evidenceAmounts": [
-            9000,
-            9000
-          ]
-        }
-      ]
+      "predicted": []
     },
     {
       "id": "ripley-01",
@@ -2251,42 +1462,14 @@
       "detectedBank": "Banco Ripley",
       "detectedBankMatches": true,
       "expectedCount": 0,
-      "predictedCount": 1,
+      "predictedCount": 0,
       "tp": 0,
-      "fp": 1,
+      "fp": 0,
       "fn": 0,
       "failed": false,
-      "falsePositives": [
-        {
-          "type": "installment_error",
-          "amount": 4800,
-          "title": "Intereses en venta sin interés",
-          "severity": "high",
-          "confidence": 62,
-          "dates": [
-            "2026-03-14"
-          ],
-          "evidenceAmounts": [
-            4800
-          ]
-        }
-      ],
+      "falsePositives": [],
       "unmatchedExpected": [],
-      "predicted": [
-        {
-          "type": "installment_error",
-          "amount": 4800,
-          "title": "Intereses en venta sin interés",
-          "severity": "high",
-          "confidence": 62,
-          "dates": [
-            "2026-03-14"
-          ],
-          "evidenceAmounts": [
-            4800
-          ]
-        }
-      ]
+      "predicted": []
     },
     {
       "id": "corpbanca-01",
@@ -2411,46 +1594,14 @@
       "detectedBank": "CorpBanca",
       "detectedBankMatches": true,
       "expectedCount": 0,
-      "predictedCount": 1,
+      "predictedCount": 0,
       "tp": 0,
-      "fp": 1,
+      "fp": 0,
       "fn": 0,
       "failed": false,
-      "falsePositives": [
-        {
-          "type": "duplicate_charge",
-          "amount": 45000,
-          "title": "Cobro duplicado: transferencia bancaria online",
-          "severity": "high",
-          "confidence": 80,
-          "merchant": "transferencia bancaria online",
-          "dates": [
-            "2026-03-05"
-          ],
-          "evidenceAmounts": [
-            45000,
-            45000
-          ]
-        }
-      ],
+      "falsePositives": [],
       "unmatchedExpected": [],
-      "predicted": [
-        {
-          "type": "duplicate_charge",
-          "amount": 45000,
-          "title": "Cobro duplicado: transferencia bancaria online",
-          "severity": "high",
-          "confidence": 80,
-          "merchant": "transferencia bancaria online",
-          "dates": [
-            "2026-03-05"
-          ],
-          "evidenceAmounts": [
-            45000,
-            45000
-          ]
-        }
-      ]
+      "predicted": []
     }
   ]
 }
