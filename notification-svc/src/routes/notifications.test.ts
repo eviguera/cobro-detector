@@ -5,7 +5,12 @@ const { mockSend, mockTrack, healthState } = vi.hoisted(() => ({
   mockSend: vi.fn().mockResolvedValue(true),
   mockTrack: vi.fn().mockResolvedValue(undefined),
   // Permite simular una caída dura de Supabase desde el test de /health.
-  healthState: { throwOnQuery: false, dbError: null as null | { message: string } },
+  healthState: {
+    throwOnQuery: false,
+    dbError: null as null | { message: string },
+    abortSignalMock: vi.fn(),
+    retryMock: vi.fn(),
+  },
 }))
 
 vi.mock('../infrastructure/adapters/resend-email.adapter.js', () => ({
@@ -29,6 +34,9 @@ vi.mock('../infrastructure/adapters/supabase-client.js', () => ({
       return {
         select: vi.fn().mockReturnThis(),
         eq: vi.fn().mockReturnThis(),
+        // /health acota el chequeo (timeout + sin retries) antes de limit.
+        abortSignal: healthState.abortSignalMock.mockReturnThis(),
+        retry: healthState.retryMock.mockReturnThis(),
         // /health usa la forma query -> select -> limit (sin await intermedio).
         limit: vi.fn().mockResolvedValue({ error: healthState.dbError }),
         single: vi.fn().mockResolvedValue({ data: { user_id: 'user-1' }, error: null }),
@@ -103,6 +111,17 @@ describe('Notification Routes', () => {
 
   // Un error de la base (PostgREST 5xx/permisos) no es "degradado": el
   // servicio no puede atender, así que debe ser 503.
+  it('GET /health acota el chequeo de Supabase con timeout y sin retries', async () => {
+    healthState.abortSignalMock.mockClear()
+    healthState.retryMock.mockClear()
+
+    const res = await app.inject({ method: 'GET', url: '/health' })
+
+    expect(res.statusCode).toBe(200)
+    expect(healthState.abortSignalMock).toHaveBeenCalledWith(expect.any(AbortSignal))
+    expect(healthState.retryMock).toHaveBeenCalledWith(false)
+  })
+
   it('GET /health devuelve 503 si Supabase responde con error', async () => {
     healthState.dbError = { message: 'permission denied' }
     vi.stubEnv('RESEND_API_KEY', 're_test')
