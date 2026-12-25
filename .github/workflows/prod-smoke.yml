@@ -1,0 +1,56 @@
+name: Prod Smoke
+
+on:
+  workflow_dispatch:
+  # Tras cada CI en main: solo se ejecuta el job si el CI terminó en success.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # Monitoreo continuo cada 6 h (minuto 15).
+  schedule:
+    - cron: '15 */6 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# Todos los jobs se fijan a ubuntu-24.04 (en vez del runner rolling actual):
+# Playwright/Node 22 no instala dependencias en Ubuntu 26.04 (ver AGENTS.md).
+jobs:
+  prod-smoke:
+    # En workflow_run solo correr si el CI de main terminó en success.
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          # workflow_run: el SHA de main que el CI acaba de validar (branches: [main]);
+          # workflow_dispatch/schedule: github.sha (último commit de la rama por defecto).
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Verificar scripts/prod-smoke.sh
+        run: |
+          if [ ! -f scripts/prod-smoke.sh ]; then
+            echo "::error::scripts/prod-smoke.sh no existe en este commit; requiere mergear PR #31 (https://github.com/eviguera/cobro-detector/pull/31)."
+            exit 1
+          fi
+
+      - name: Ejecutar smoke de producción (solo GET/OPTIONS)
+        run: |
+          set +e
+          bash scripts/prod-smoke.sh 2>&1 | tee smoke-output.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "## Prod Smoke"
+            echo ""
+            echo '```'
+            cat smoke-output.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
