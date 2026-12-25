@@ -318,8 +318,15 @@ export async function parsePDFFile(buffer: Buffer): Promise<ParsedTransaction[]>
   if (buffer.byteLength > MAX_BUFFER_SIZE) {
     throw new Error(`Archivo demasiado grande. Máximo ${MAX_BUFFER_SIZE / 1024 / 1024}MB.`)
   }
+  // pdf-parse 1.1.4 (pdf.js 1.10.100) falla con "bad XRef entry" al recibir un
+  // `Buffer` de Node: su LoopbackPort lo clona con `new Buffer(value)` (que
+  // asigna desde el pool) y `Stream#makeSubStream` usa `bytes.buffer` ignorando
+  // `byteOffset`, así que lee desde el inicio del pool y no desde el PDF. Una
+  // copia `Uint8Array` tiene su propio ArrayBuffer exacto (byteOffset 0 y
+  // buffer.byteLength === byteLength), por lo que pdf.js lee los offsets reales.
+  const pdfBytes = new Uint8Array(buffer)
   const pdfParse = (await import('pdf-parse')).default
-  const data = await pdfParse(buffer)
+  const data = await pdfParse(pdfBytes as unknown as Buffer)
   return parsePDFText(data.text)
 }
 
