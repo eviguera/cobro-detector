@@ -3,7 +3,7 @@
 import { useState, type MouseEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Loader2, RotateCcw } from 'lucide-react'
+import { AlertCircle, Loader2, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/infrastructure/http/client'
@@ -19,6 +19,11 @@ interface Props {
   canRetryFromFile: boolean
   variant?: 'primary' | 'compact'
   className?: string
+  /**
+   * En la tarjeta de detalle: muestra el fallo de reintento inline con role="alert"
+   * sin sacar al usuario de la página. En filas del historial se mantiene el toast.
+   */
+  inlineFeedback?: boolean
 }
 
 /**
@@ -34,9 +39,11 @@ export function RetryAnalysisButton({
   canRetryFromFile,
   variant = 'primary',
   className,
+  inlineFeedback = false,
 }: Props) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
+  const [errorKind, setErrorKind] = useState<'no_credits' | 'retry_failed' | null>(null)
 
   const compact = variant === 'compact'
   const base = compact
@@ -68,6 +75,7 @@ export function RetryAnalysisButton({
     if (loading) return
 
     setLoading(true)
+    setErrorKind(null)
     try {
       await rerunAnalysis(analysisId)
       toast.success('Reintentando el análisis')
@@ -78,34 +86,74 @@ export function RetryAnalysisButton({
         // El crédito ya está consumido: el análisis sigue en curso.
         toast('El análisis ya está en curso')
         router.push(`/historial/${analysisId}`)
+        router.refresh()
         return
       }
       if (error instanceof ApiError && error.status === 402) {
         toast.error('No tienes créditos. Compra un plan para reintentar.')
-        router.push('/precios')
+        if (inlineFeedback) {
+          setErrorKind('no_credits')
+        } else {
+          router.push('/precios')
+        }
         return
       }
       // El archivo pudo borrarse entre la carga de la página y el clic.
       toast.error('No pudimos reintentar con el archivo guardado. Sube la cartola de nuevo.')
-      router.push('/analisis')
+      if (inlineFeedback) {
+        setErrorKind('retry_failed')
+      } else {
+        router.push('/analisis')
+      }
     } finally {
       setLoading(false)
     }
   }
 
-  return (
+  const button = (
     <button
       type="button"
       onClick={handleRetry}
       disabled={loading}
-      className={cn(base, 'disabled:cursor-not-allowed disabled:opacity-60', className)}
+      aria-busy={loading}
+      className={cn(base, 'disabled:cursor-not-allowed disabled:opacity-60', inlineFeedback && 'w-full', className)}
     >
       {loading ? (
         <Loader2 className={cn(icon, 'animate-spin')} aria-hidden="true" />
       ) : (
         <RotateCcw className={icon} aria-hidden="true" />
       )}
-      Reintentar
+      {loading ? 'Reintentando…' : 'Reintentar'}
     </button>
+  )
+
+  if (!inlineFeedback) return button
+
+  return (
+    <div className="w-full space-y-2.5" onClick={(event) => event.stopPropagation()}>
+      {button}
+      {errorKind ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-danger-200 bg-danger-50 p-3 text-left text-xs text-danger-700 dark:border-danger-500/25 dark:bg-danger-500/10 dark:text-danger-500"
+        >
+          <p className="flex items-start gap-2 font-semibold">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            {errorKind === 'no_credits' ? 'Sin créditos para reintentar' : 'No pudimos reencolar el análisis'}
+          </p>
+          <p className="mt-1 leading-relaxed">
+            {errorKind === 'no_credits'
+              ? 'Tu archivo sigue guardado, pero necesitas un crédito disponible para volver a procesarlo. No se hizo ningún cargo en este intento.'
+              : 'No se pudo reencolar el archivo guardado (pudo expirar o borrarse). Puedes intentarlo de nuevo o subir la cartola desde cero.'}
+          </p>
+          <Link
+            href={errorKind === 'no_credits' ? '/precios' : '/analisis'}
+            className="mt-2 inline-flex items-center rounded-md px-1 py-0.5 font-semibold text-danger-700 underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-600 dark:text-danger-500"
+          >
+            {errorKind === 'no_credits' ? 'Ver planes y créditos' : 'Subir la cartola de nuevo'}
+          </Link>
+        </div>
+      ) : null}
+    </div>
   )
 }
