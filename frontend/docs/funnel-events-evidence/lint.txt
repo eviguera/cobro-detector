@@ -1,0 +1,97 @@
+
+> cobro-detector@0.1.0 lint
+> eslint .
+
+
+frontend/.look.mjs
+  9:18  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+
+frontend/e2e/analysis-async.spec.ts
+  83:5  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  95:5  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+
+frontend/e2e/analytics-webhooks.spec.ts
+  17:5  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  30:5  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  38:5  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+
+frontend/e2e/complete-flow.spec.ts
+  28:5  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+
+frontend/e2e/helpers/api-auth.ts
+  45:5  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  50:5  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  63:7  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  69:5  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+
+frontend/e2e/local-smoke.spec.ts
+  58:3  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+
+frontend/e2e/payment-webhook.spec.ts
+  43:5  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  46:5  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  71:7  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  73:7  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  85:5  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+
+frontend/scripts/generate-test-csv.ts
+  110:1  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  111:1  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+
+frontend/scripts/notion-cleanup.ts
+  26:3  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  48:9  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  52:9  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  64:7  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  74:3  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+
+frontend/scripts/notion-upload.ts
+  368:3  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  373:7  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  380:5  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  396:7  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  403:3  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  404:3  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+
+frontend/scripts/qa-check.ts
+   14:5   warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+   24:3   warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+   27:3   warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+   49:3   warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+   67:3   warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+   86:3   warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+   95:3   warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  101:3   warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  105:3   warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  106:3   warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  107:3   warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  110:5   warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+  111:25  warning  Unexpected console statement. Only these console methods are allowed: warn, error, info  no-console
+
+frontend/src/app/(auth)/login/page.tsx
+  185:7  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+  237:9  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+  302:7  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+
+frontend/src/app/(dashboard)/logout-button.tsx
+  10:5  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+
+frontend/src/app/(dashboard)/precios/buy-button.tsx
+  26:7  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+
+frontend/src/components/mobile-sidebar.tsx
+  87:5  warning  Do not use `window.location.href` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+
+frontend/src/lib/api-error.ts
+  5:3  warning  Unused eslint-disable directive (no problems were reported from '@typescript-eslint/no-unused-vars' or 'no-unused-vars')
+
+frontend/src/lib/lighthouse-budget.test.ts
+  1:1  warning  Unused eslint-disable directive (no problems were reported from '@typescript-eslint/no-var-requires')
+
+frontend/src/lib/services/__tests__/credit.service.test.ts
+  3:1  warning  Unused eslint-disable directive (no problems were reported from '@typescript-eslint/no-explicit-any')
+
+✖ 52 problems (0 errors, 52 warnings)
+  0 errors and 3 warnings potentially fixable with the `--fix` option.
+
+LINT_EXIT=0

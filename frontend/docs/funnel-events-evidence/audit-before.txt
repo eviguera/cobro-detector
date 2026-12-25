@@ -1,0 +1,83 @@
+# Auditoría de instrumentación del funnel en public.events
+Fuente: git ref origin/main (582c6d1fcc10413b8734a4ce19afe0458c1952ca)
+HEAD working tree: 9ce6282c989e912b67b32debe2f65535b91c2ef8
+
+## Esquema public.events (SQL de frontend/supabase/schema.sql)
+Columnas (5): id UUID, user_id UUID, event_type TEXT, metadata JSONB, created_at TIMESTAMPTZ
+RLS habilitado: sí
+Policy SELECT: events_select_own (FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id)) [schema.sql:1075]
+Policy INSERT: events_insert_own (FOR INSERT TO authenticated WITH CHECK ((SELECT auth.uid()) = user_id)) [schema.sql:1081]
+Grants sobre public.events:
+  - schema.sql:1086: REVOKE UPDATE, DELETE ON public.events FROM anon, authenticated;
+  - schema.sql:1096: GRANT SELECT, INSERT ON public.events TO authenticated;
+  - schema.sql:1098: REVOKE ALL ON public.events FROM anon;
+CHECK constraints sobre events: ninguno (event_type TEXT NOT NULL sin CHECK/enum)
+Vista product_events: security_invoker=true [schema.sql:1091]
+Migraciones que tocan events/product_events:
+  - supabase/migrations/20261113000000_fase0_integridad.sql: events_insert_own=no, product_events security_invoker=true=no
+  - supabase/migrations/20261119000000_reconcile_product_events.sql: events_insert_own=sí, product_events security_invoker=true=no
+  - supabase/migrations/20261123000000_db_hardening_fixes.sql: events_insert_own=no, product_events security_invoker=true=sí
+  - supabase/migrations/20261213000000_db_improvements_security_ux.sql: events_insert_own=no, product_events security_invoker=true=no
+
+## Call sites trackEvent en frontend (10)
+  - frontend/src/app/(dashboard)/analisis/page.tsx:200  analysis_started  props=[file_type, plan]
+  - frontend/src/app/(dashboard)/analisis/page.tsx:260  analysis_completed  props=[analysis_id, findings, recoverable, bank, awaiting_payment]
+  - frontend/src/app/(dashboard)/analisis/page.tsx:276  analysis_failed  props=[reason]
+  - frontend/src/app/(dashboard)/analisis/page.tsx:285  analysis_failed  props=[reason, analysis_id]
+  - frontend/src/app/(dashboard)/analisis/page.tsx:312  analysis_failed  props=[reason]
+  - frontend/src/app/(dashboard)/historial/[id]/download-report-button.tsx:312  report_downloaded  props=[analysis_id, format]
+  - frontend/src/app/(dashboard)/historial/[id]/share-report-button.tsx:26  report_shared  props=[analysis_id, method]
+  - frontend/src/app/(dashboard)/historial/[id]/share-report-button.tsx:36  report_shared  props=[analysis_id, method]
+  - frontend/src/app/(dashboard)/precios/buy-button.tsx:56  payment_initiated  props=[plan, amount_clp]
+  - frontend/src/components/analysis/claim-tracker.tsx:152  claim_status_changed  props=[analysis_id, status]
+
+## Accesos a tablas de eventos en frontend
+  - frontend/src/app/(dashboard)/dashboard/page.tsx:66  from('events').select
+  - frontend/src/lib/product-events.ts:35  from('events').insert
+
+## Accesos a tablas de eventos en microservicios (src)
+  - notification-svc/src/infrastructure/adapters/supabase-event-repository.adapter.ts:13  from('events').insert
+
+## Eventos PostHog con nombre literal fuera del helper (informativos, NO escriben en events)
+  - frontend/src/components/analytics/error-tracker.tsx:21  error
+  - frontend/src/components/analytics/payment-success-tracker.tsx:42  (dinámico)
+  - frontend/src/lib/posthog.ts:125  $pageview
+
+## Tabla KPI (11 pasos)
+| # | evento | estado | call sites frontend | RLS INSERT auth+grant en main | dueño si falta |
+|---|---|---|---|---|---|
+| 1 | signup | no emitido | — | n/a (sin emisor frontend) | ux-frontend |
+| 2 | upload | no emitido | — | n/a (sin emisor frontend) | ux-frontend |
+| 3 | analysis_started | emitido por frontend | frontend/src/app/(dashboard)/analisis/page.tsx:200 | sí | — |
+| 4 | analysis_completed | emitido por frontend | frontend/src/app/(dashboard)/analisis/page.tsx:260 | sí | motor-analisis |
+| 5 | analysis_failed | emitido por frontend | frontend/src/app/(dashboard)/analisis/page.tsx:276<br>frontend/src/app/(dashboard)/analisis/page.tsx:285<br>frontend/src/app/(dashboard)/analisis/page.tsx:312 | sí | motor-analisis |
+| 6 | report_viewed | no emitido | — | n/a (sin emisor frontend) | ux-frontend |
+| 7 | report_downloaded | emitido por frontend | frontend/src/app/(dashboard)/historial/[id]/download-report-button.tsx:312 | sí | — |
+| 8 | claim_letter_generated | no emitido | — | n/a (sin emisor frontend) | ux-frontend |
+| 9 | payment_succeeded | pendiente backend | — | n/a (sin emisor frontend) | pagos-plataforma |
+| 10 | credits_purchased | pendiente backend | — | n/a (sin emisor frontend) | pagos-plataforma |
+| 11 | claim_marked | parcial (legacy: claim_status_changed) | legacy: claim_status_changed @ frontend/src/components/analysis/claim-tracker.tsx:152 | n/a (sin emisor frontend) | ux-frontend |
+
+## Violaciones (19)
+  - frontend/src/app/(dashboard)/analisis/page.tsx:200: propiedad no permitida 'file_type' en 'analysis_started'
+  - frontend/src/app/(dashboard)/analisis/page.tsx:260: evento backend-only emitido desde frontend: 'analysis_completed'
+  - frontend/src/app/(dashboard)/analisis/page.tsx:260: propiedad no permitida 'analysis_id' en 'analysis_completed'
+  - frontend/src/app/(dashboard)/analisis/page.tsx:260: propiedad no permitida 'findings' en 'analysis_completed'
+  - frontend/src/app/(dashboard)/analisis/page.tsx:260: propiedad prohibida (PII/dato sensible) 'recoverable' en 'analysis_completed'
+  - frontend/src/app/(dashboard)/analisis/page.tsx:260: propiedad no permitida 'bank' en 'analysis_completed'
+  - frontend/src/app/(dashboard)/analisis/page.tsx:260: propiedad no permitida 'awaiting_payment' en 'analysis_completed'
+  - frontend/src/app/(dashboard)/analisis/page.tsx:276: evento backend-only emitido desde frontend: 'analysis_failed'
+  - frontend/src/app/(dashboard)/analisis/page.tsx:276: propiedad no permitida 'reason' en 'analysis_failed'
+  - frontend/src/app/(dashboard)/analisis/page.tsx:285: evento backend-only emitido desde frontend: 'analysis_failed'
+  - frontend/src/app/(dashboard)/analisis/page.tsx:285: propiedad no permitida 'reason' en 'analysis_failed'
+  - frontend/src/app/(dashboard)/analisis/page.tsx:285: propiedad no permitida 'analysis_id' en 'analysis_failed'
+  - frontend/src/app/(dashboard)/analisis/page.tsx:312: evento backend-only emitido desde frontend: 'analysis_failed'
+  - frontend/src/app/(dashboard)/analisis/page.tsx:312: propiedad no permitida 'reason' en 'analysis_failed'
+  - frontend/src/components/analysis/claim-tracker.tsx:152: nombre legacy 'claim_status_changed' (usar 'claim_marked')
+  - frontend/src/components/analysis/claim-tracker.tsx:152: propiedad no permitida 'analysis_id' en 'claim_status_changed'
+  - frontend/src/components/analysis/claim-tracker.tsx:152: propiedad no permitida 'status' en 'claim_status_changed'
+  - frontend/src/lib/product-events.ts no usa buildEventRow()
+  - frontend/src/domain/funnel-events.ts: no se encontró buildEventRow()
+
+RESULTADO: FALLA (19 violaciones, 11 KPIs auditados)
+EXIT=1

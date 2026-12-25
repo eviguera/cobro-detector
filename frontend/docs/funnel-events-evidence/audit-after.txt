@@ -1,0 +1,66 @@
+# Auditoría de instrumentación del funnel en public.events
+Fuente: working tree
+HEAD working tree: 9ce6282c989e912b67b32debe2f65535b91c2ef8
+
+## Esquema public.events (SQL de frontend/supabase/schema.sql)
+Columnas (5): id UUID, user_id UUID, event_type TEXT, metadata JSONB, created_at TIMESTAMPTZ
+RLS habilitado: sí
+Policy SELECT: events_select_own (FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id)) [schema.sql:1075]
+Policy INSERT: events_insert_own (FOR INSERT TO authenticated WITH CHECK ((SELECT auth.uid()) = user_id)) [schema.sql:1081]
+Grants sobre public.events:
+  - schema.sql:1086: REVOKE UPDATE, DELETE ON public.events FROM anon, authenticated;
+  - schema.sql:1096: GRANT SELECT, INSERT ON public.events TO authenticated;
+  - schema.sql:1098: REVOKE ALL ON public.events FROM anon;
+CHECK constraints sobre events: ninguno (event_type TEXT NOT NULL sin CHECK/enum)
+Vista product_events: security_invoker=true [schema.sql:1091]
+Migraciones que tocan events/product_events:
+  - supabase/migrations/20261113000000_fase0_integridad.sql: events_insert_own=no, product_events security_invoker=true=no
+  - supabase/migrations/20261119000000_reconcile_product_events.sql: events_insert_own=sí, product_events security_invoker=true=no
+  - supabase/migrations/20261123000000_db_hardening_fixes.sql: events_insert_own=no, product_events security_invoker=true=sí
+  - supabase/migrations/20261213000000_db_improvements_security_ux.sql: events_insert_own=no, product_events security_invoker=true=no
+
+## Call sites trackEvent en frontend (11)
+  - frontend/src/app/(auth)/login/page.tsx:236  signup  props=[method, email_confirmation_pending]
+  - frontend/src/app/(auth)/login/page.tsx:244  signup  props=[method, email_confirmation_pending]
+  - frontend/src/app/(dashboard)/analisis/page.tsx:236  upload  props=[analysis_id, format, plan]
+  - frontend/src/app/(dashboard)/analisis/page.tsx:240  analysis_started  props=[analysis_id, format, plan]
+  - frontend/src/app/(dashboard)/historial/[id]/download-report-button.tsx:315  report_downloaded  props=[analysis_id, format]
+  - frontend/src/app/(dashboard)/historial/[id]/download-report-button.tsx:316  claim_letter_generated  props=[analysis_id, format, findings]
+  - frontend/src/app/(dashboard)/historial/[id]/share-report-button.tsx:26  report_shared  props=[analysis_id, method]
+  - frontend/src/app/(dashboard)/historial/[id]/share-report-button.tsx:36  report_shared  props=[analysis_id, method]
+  - frontend/src/app/(dashboard)/precios/buy-button.tsx:56  payment_initiated  props=[plan, amount_clp]
+  - frontend/src/components/analysis/claim-tracker.tsx:152  claim_marked  props=[analysis_id, status]
+  - frontend/src/components/analytics/report-viewed-tracker.tsx:33  report_viewed  props=[analysis_id]
+
+## Accesos a tablas de eventos en frontend
+  - frontend/src/app/(dashboard)/dashboard/page.tsx:66  from('events').select
+  - frontend/src/lib/product-events.ts:61  from('events').insert
+
+## Accesos a tablas de eventos en microservicios (src)
+  - notification-svc/src/infrastructure/adapters/supabase-event-repository.adapter.ts:13  from('events').insert
+
+## Eventos PostHog con nombre literal fuera del helper (informativos, NO escriben en events)
+  - frontend/src/components/analytics/error-tracker.tsx:21  error
+  - frontend/src/components/analytics/payment-success-tracker.tsx:42  (dinámico)
+  - frontend/src/lib/posthog.ts:125  $pageview
+
+## Tabla KPI (11 pasos)
+| # | evento | estado | call sites frontend | RLS INSERT auth+grant en main | dueño si falta |
+|---|---|---|---|---|---|
+| 1 | signup | emitido por frontend | frontend/src/app/(auth)/login/page.tsx:236<br>frontend/src/app/(auth)/login/page.tsx:244 | sí | — |
+| 2 | upload | emitido por frontend | frontend/src/app/(dashboard)/analisis/page.tsx:236 | sí | — |
+| 3 | analysis_started | emitido por frontend | frontend/src/app/(dashboard)/analisis/page.tsx:240 | sí | — |
+| 4 | analysis_completed | pendiente backend | — | n/a (sin emisor frontend) | motor-analisis |
+| 5 | analysis_failed | pendiente backend | — | n/a (sin emisor frontend) | motor-analisis |
+| 6 | report_viewed | emitido por frontend | frontend/src/components/analytics/report-viewed-tracker.tsx:33 | sí | — |
+| 7 | report_downloaded | emitido por frontend | frontend/src/app/(dashboard)/historial/[id]/download-report-button.tsx:315 | sí | — |
+| 8 | claim_letter_generated | emitido por frontend | frontend/src/app/(dashboard)/historial/[id]/download-report-button.tsx:316 | sí | — |
+| 9 | payment_succeeded | pendiente backend | — | n/a (sin emisor frontend) | pagos-plataforma |
+| 10 | credits_purchased | pendiente backend | — | n/a (sin emisor frontend) | pagos-plataforma |
+| 11 | claim_marked | emitido por frontend | frontend/src/components/analysis/claim-tracker.tsx:152 | sí | — |
+
+## Violaciones (0)
+  - ninguna
+
+RESULTADO: OK (0 violaciones, 11 KPIs auditados)
+EXIT=0

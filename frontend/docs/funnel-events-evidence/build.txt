@@ -1,0 +1,87 @@
+
+> cobro-detector@0.1.0 build
+> next build
+
+▲ Next.js 16.5.1 (Turbopack)
+⚠ `experimental.instrumentationHook` is no longer needed, because `instrumentation.js` is available by default. You can remove it from next.config.js.
+⚠ Invalid next.config.js options detected: 
+⚠     Unrecognized key(s) in object: 'instrumentationHook' at "experimental"
+⚠ See more info here: https://nextjs.org/docs/messages/invalid-next-config
+⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of package-lock.json as the root directory.
+ To silence this warning, set `turbopack.root` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#root-directory for more information.
+ Detected additional lockfiles: 
+   * frontend/package-lock.json
+
+✓ Running next.config.js took 51ms
+- Experiments (use with caution):
+  ? instrumentationHook (invalid experimental key)
+  · serverActions
+
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+
+  To migrate automatically, run:
+  npx @next/codemod@canary middleware-to-proxy .
+
+  Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+  Creating an optimized production build ...
+✓ Compiled successfully in 2.0s
+  Running TypeScript ...
+
+  We detected TypeScript in your project and reconfigured your tsconfig.json file for you.
+  The following suggested values were added to your tsconfig.json. These values can be changed to fit your project's needs:
+
+  	- target was set to ES2017 (For top-level `await`. Note: Next.js only polyfills for the esmodules target.)
+  	- include was updated to add '.next/dev/types/**/*.ts'
+
+  The following mandatory changes were made to your tsconfig.json:
+
+  	- jsx was set to react-jsx (next.js uses the React automatic runtime)
+
+  Finished TypeScript in 8.9s ...
+  Collecting page data using 11 workers ...
+  Generating static pages using 11 workers (0/21) ...
+  Generating static pages using 11 workers (5/21) 
+  Generating static pages using 11 workers (10/21) 
+  Generating static pages using 11 workers (15/21) 
+✓ Generating static pages using 11 workers (21/21) in 920ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /admin
+├ ƒ /analisis
+├ ƒ /api/csp-report
+├ ƒ /api/storage/download-url
+├ ƒ /api/storage/object
+├ ƒ /api/storage/upload-url
+├ ƒ /api/storage/wrap-key
+├ ƒ /auth/callback
+├ ○ /blog
+├   /blog/[slug]
+│ ├ ● /blog/caso-real-carnicero-rancagua
+│ ├ ● /blog/comisiones-credito-cuotas-sin-interes
+│ ├ ● /blog/guia-reclamar-cobros-banco
+│ └ ● /blog/cobros-duplicados-estado-cuenta
+├ ƒ /dashboard
+├ ƒ /dashboard/analytics
+├ ƒ /historial
+├ ƒ /historial/[id]
+├ ○ /icon.svg
+├ ○ /login
+├ ƒ /pago/exitoso
+├ ƒ /pago/fallido
+├ ƒ /precios
+├ ƒ /referidos
+└ ○ /seguridad
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+
+BUILD_EXIT=0
