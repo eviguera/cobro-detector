@@ -11,12 +11,15 @@ export interface QueueKeys {
   queue: string
   processing: string
   dead: string
+  /** Prefijo para claves de dedupe por analysisId (SET NX con TTL). */
+  enqueuedPrefix: string
 }
 
 const DEFAULT_KEYS: QueueKeys = {
   queue: 'analysis:queue',
   processing: 'analysis:processing',
   dead: 'analysis:dlq',
+  enqueuedPrefix: 'analysis:enqueued',
 }
 
 // --- Scripts Lua: las operaciones multi-comando deben ser atómicas para que
@@ -52,11 +55,21 @@ const STALE_LUA = `
 return redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
 `
 
+// KEYS[1]=dedupe-key, KEYS[2]=queue, ARGV[1]=ttl-seconds, ARGV[2]=envelope-json
+// Idempotencia atómica: solo encola si el analysisId no fue visto antes.
+const ENQUEUE_LUA = `
+local set = redis.call('SET', KEYS[1], '1', 'EX', ARGV[1], 'NX')
+if not set then return 0 end
+redis.call('RPUSH', KEYS[2], ARGV[2])
+return 1
+`
+
 type QueueRedis = Redis & {
   cdClaimJob(queue: string, processing: string, nowMs: string): Promise<string | false>
   cdAckJob(processing: string, member: string): Promise<number>
   cdRetryJob(processing: string, dest: string, oldMember: string, newMember: string): Promise<number>
   cdStaleJobs(processing: string, cutoffMs: string): Promise<string[]>
+  cdEnqueueJob(dedupeKey: string, queue: string, ttlSeconds: string, envelope: string): Promise<number>
 }
 
 export class RedisAnalysisQueue implements ReliableAnalysisQueue {
@@ -71,16 +84,20 @@ export class RedisAnalysisQueue implements ReliableAnalysisQueue {
     this.redis.defineCommand('cdAckJob', { numberOfKeys: 1, lua: ACK_LUA })
     this.redis.defineCommand('cdRetryJob', { numberOfKeys: 2, lua: RETRY_LUA })
     this.redis.defineCommand('cdStaleJobs', { numberOfKeys: 1, lua: STALE_LUA })
+    this.redis.defineCommand('cdEnqueueJob', { numberOfKeys: 2, lua: ENQUEUE_LUA })
   }
 
   async enqueue(job: QueueJob): Promise<void> {
+    // Idempotencia: el analysisId identifica el job de negocio. Si ya fue
+    // encolado (o está en vuelo), no duplicamos el procesamiento.
+    const dedupeKey = `${this.keys.enqueuedPrefix}:${job.analysisId}`
     const envelope: QueueEnvelope = {
       id: randomUUID(),
       attempts: 0,
       enqueuedAt: Date.now(),
       job,
     }
-    await this.redis.rpush(this.keys.queue, JSON.stringify(envelope))
+    await this.redis.cdEnqueueJob(dedupeKey, this.keys.queue, '86400', JSON.stringify(envelope))
   }
 
   async claim(): Promise<ClaimedJob | null> {
