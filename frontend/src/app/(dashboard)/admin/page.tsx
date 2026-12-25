@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { formatCLP } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardHeader, CardContent } from '@/components/ui/card'
+import { BankLogo } from '@/components/bank-logo'
 import Link from 'next/link'
 import { ArrowLeft, Users, FileSearch, AlertTriangle, DollarSign, TrendingUp } from 'lucide-react'
 
@@ -99,7 +100,10 @@ export default async function AdminPage() {
               <div key={a.id} className="flex flex-col gap-2 text-sm p-2 rounded-lg hover:bg-secondary sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-foreground">{a.file_name}</p>
-                  <p className="text-xs text-muted-foreground">{a.bank || '—'} · {new Date(a.created_at).toLocaleDateString('es-CL')}</p>
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <BankLogo bank={a.bank} size={18} decorative />
+                    <span>{a.bank || '—'} · {new Date(a.created_at).toLocaleDateString('es-CL')}</span>
+                  </p>
                 </div>
                 <div className="flex items-center gap-2 sm:text-right sm:ml-3 sm:flex-shrink-0">
                   <Badge variant={a.status === 'completed' ? 'success' : a.status === 'error' ? 'destructive' : 'secondary'}>

@@ -33,6 +33,7 @@ import AutoRefresh from './auto-refresh'
 import ShareReportButton from './share-report-button'
 import { RetryAnalysisButton } from '@/components/analysis/retry-analysis-button'
 import { ReportViewedTracker } from '@/components/analytics/report-viewed-tracker'
+import { BankLogo } from '@/components/bank-logo'
 
 interface Props {
   params: Promise<{ id: string }>
@@ -230,8 +231,11 @@ export default async function AnalysisDetailPage({ params }: Props) {
           <h1 className="mt-2 break-words font-display text-2xl font-semibold tracking-tight sm:text-[1.9rem]">
             {analysis.file_name}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {analysis.bank ?? 'Banco no detectado'} · Analizado el {formatDate(analysis.created_at)} · {getStatusLabel(analysis.status)}
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+            <BankLogo bank={analysis.bank} size={22} decorative />
+            <span>
+              {analysis.bank ?? 'Banco no detectado'} · Analizado el {formatDate(analysis.created_at)} · {getStatusLabel(analysis.status)}
+            </span>
           </p>
         </div>
         {reportUnlocked ? (

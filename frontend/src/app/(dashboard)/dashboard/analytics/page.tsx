@@ -12,6 +12,7 @@ import { RecoveryTrend } from '@/components/dashboard/recovery-trend'
 import { TypeBreakdown } from '@/components/analysis/type-breakdown'
 import type { FindingGroup } from '@/lib/analysis-insights'
 import { ANOMALY_TYPES } from '@/lib/constants'
+import { BankLogo } from '@/components/bank-logo'
 
 const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 
@@ -134,8 +135,11 @@ export default async function AnalyticsPage() {
               <div className="mt-5 space-y-3">
                 {bankStats.map((bank) => (
                   <div key={bank.bank}>
-                    <div className="flex items-baseline justify-between text-xs">
-                      <span className="font-medium text-foreground">{bank.bank}</span>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="flex items-center gap-2 font-medium text-foreground">
+                        <BankLogo bank={bank.bank} size={24} decorative />
+                        {bank.bank}
+                      </span>
                       <span className="num text-muted-foreground">
                         {bank.anomalies} hallazgos · {formatCLP(bank.recoverable)}
                       </span>

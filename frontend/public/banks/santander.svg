@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Banco Santander">
+  <rect width="64" height="64" rx="14" fill="#EC0000"/>
+  <path d="M32 13 C38.5 22.5 46 27.8 46 37.5 C46 45.8 39.8 52 32 52 C24.2 52 18 45.8 18 37.5 C18 27.8 25.5 22.5 32 13 Z" fill="#FFFFFF"/>
+  <path d="M32 28 C35.8 33.1 39 35.3 39 39.5 C39 43 36 46.5 32 46.5 C28 46.5 25 43 25 39.5 C25 35.3 28.2 33.1 32 28 Z" fill="#EC0000"/>
+</svg>
