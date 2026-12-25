@@ -126,13 +126,21 @@ vi.mock('../infrastructure/adapters/supabase-payment-event-repository.adapter.js
   }),
 }))
 
-vi.mock('../infrastructure/adapters/supabase-event-repository.adapter.js', () => ({
-  SupabaseEventRepositoryAdapter: vi.fn(function () {
+vi.mock('../infrastructure/adapters/supabase-strict-event-repository.adapter.js', () => ({
+  SupabaseStrictEventRepositoryAdapter: vi.fn(function () {
     return {
       track: vi.fn(async (event: { user_id: string; event_type: string; metadata: Record<string, unknown> }) => {
         if (state.eventError) throw new Error('events down')
         state.events.push(event)
       }),
+    }
+  }),
+}))
+
+vi.mock('../infrastructure/adapters/resilient-event-repository.adapter.js', () => ({
+  ResilientEventRepositoryAdapter: vi.fn(function (delegate: { track: (event: unknown) => Promise<void> }) {
+    return {
+      track: vi.fn(async (event: unknown) => delegate.track(event)),
     }
   }),
 }))

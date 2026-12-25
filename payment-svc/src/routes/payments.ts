@@ -6,7 +6,8 @@ import { SupabaseOrderRepositoryAdapter } from '../infrastructure/adapters/supab
 import { SupabaseAnalysisRepositoryAdapter } from '../infrastructure/adapters/supabase-analysis-repository.adapter.js'
 import { SupabaseCreditRepositoryAdapter } from '../infrastructure/adapters/supabase-credit-repository.adapter.js'
 import { SupabasePaymentEventRepositoryAdapter } from '../infrastructure/adapters/supabase-payment-event-repository.adapter.js'
-import { SupabaseEventRepositoryAdapter } from '../infrastructure/adapters/supabase-event-repository.adapter.js'
+import { ResilientEventRepositoryAdapter } from '../infrastructure/adapters/resilient-event-repository.adapter.js'
+import { SupabaseStrictEventRepositoryAdapter } from '../infrastructure/adapters/supabase-strict-event-repository.adapter.js'
 import { CreatePaymentUseCase, CreateUnlockPaymentUseCase } from '../application/create-payment.use-case.js'
 import { ProcessWebhookUseCase } from '../application/process-webhook.use-case.js'
 import { requireAuth, requireSelfOr403, type AuthUser } from '../security/supabase-jwt.js'
@@ -17,7 +18,10 @@ const orderRepo = new SupabaseOrderRepositoryAdapter(supabase)
 const analysisRepo = new SupabaseAnalysisRepositoryAdapter(supabase)
 const creditRepo = new SupabaseCreditRepositoryAdapter(supabase)
 const paymentEventRepo = new SupabasePaymentEventRepositoryAdapter(supabase)
-const eventRepo = new SupabaseEventRepositoryAdapter(supabase)
+const eventRepo = new ResilientEventRepositoryAdapter(
+  new SupabaseStrictEventRepositoryAdapter(supabase),
+  { maxAttempts: 3, baseDelayMs: 100, maxDelayMs: 2000 },
+)
 const createPayment = new CreatePaymentUseCase(paymentGateway, orderRepo, creditRepo)
 const createUnlockPayment = new CreateUnlockPaymentUseCase(paymentGateway)
 const processWebhook = new ProcessWebhookUseCase(paymentGateway, orderRepo, creditRepo, analysisRepo, paymentEventRepo, eventRepo)
