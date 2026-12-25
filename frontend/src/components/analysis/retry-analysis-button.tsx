@@ -90,19 +90,19 @@ export function RetryAnalysisButton({
         return
       }
       if (error instanceof ApiError && error.status === 402) {
-        toast.error('No tienes créditos. Compra un plan para reintentar.')
         if (inlineFeedback) {
           setErrorKind('no_credits')
         } else {
+          toast.error('No tienes créditos. Compra un plan para reintentar.')
           router.push('/precios')
         }
         return
       }
       // El archivo pudo borrarse entre la carga de la página y el clic.
-      toast.error('No pudimos reintentar con el archivo guardado. Sube la cartola de nuevo.')
       if (inlineFeedback) {
         setErrorKind('retry_failed')
       } else {
+        toast.error('No pudimos reintentar con el archivo guardado. Sube la cartola de nuevo.')
         router.push('/analisis')
       }
     } finally {

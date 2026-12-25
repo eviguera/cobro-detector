@@ -85,7 +85,7 @@ export function SecurityBadge({ variant = 'grid', className }: SecurityBadgeProp
               <feature.icon className={`w-4 h-4 ${feature.iconColor}`} />
             </div>
             <div>
-              <p className={`text-sm font-semibold text-foreground ${feature.iconColor}`}>
+              <p className="text-sm font-semibold text-foreground">
                 {feature.title}
               </p>
               <p className="text-xs text-muted-foreground">{feature.description}</p>

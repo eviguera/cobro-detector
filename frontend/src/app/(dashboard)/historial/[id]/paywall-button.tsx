@@ -35,7 +35,6 @@ export default function PaywallButton({ analysisId, recoverableAmount, fileName 
         const message =
           'Tu sesión expiró o no tiene un correo asociado. Vuelve a iniciar sesión para continuar con el desbloqueo; no se realizó ningún cargo.'
         setError(message)
-        toast.error('Debes iniciar sesión')
         return
       }
 
@@ -57,7 +56,6 @@ export default function PaywallButton({ analysisId, recoverableAmount, fileName 
         setError(
           'Recibimos un enlace de pago que no pudimos validar como seguro. No se realizó ningún cargo. Vuelve a intentarlo en unos momentos.'
         )
-        toast.error('No se pudo obtener un link de pago válido')
         return
       }
 
@@ -71,12 +69,10 @@ export default function PaywallButton({ analysisId, recoverableAmount, fileName 
       setError(
         'No recibimos el enlace de pago de MercadoPago. No se hizo ningún cargo. Revisa tu conexión y haz clic en «Reintentar pago».'
       )
-      toast.error('No se pudo obtener el link de pago')
     } catch {
       setError(
         'Error de conexión al crear el pago. No se hizo ningún cargo. Verifica tu conexión a internet y haz clic en «Reintentar pago».'
       )
-      toast.error('Error de conexión')
     } finally {
       setLoading(false)
     }

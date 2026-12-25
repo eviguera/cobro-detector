@@ -308,19 +308,20 @@ export default async function AnalysisDetailPage({ params }: Props) {
         />
         <h2 id="resumen-ejecutivo-heading" className="sr-only">Resumen ejecutivo del análisis</h2>
 
-        <div className="grid gap-4 lg:grid-cols-[1.45fr_1fr] lg:items-start lg:gap-7">
-          <div className="min-w-0">
+        <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[1.45fr_1fr] lg:gap-x-7 lg:gap-y-4">
+          {/* Bloque A: monto recuperable, hallazgos y prioridad (siempre arriba) */}
+          <div className="min-w-0 order-1 lg:col-start-1 lg:row-start-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="eyebrow">Monto recuperable</p>
               <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}>
                 {badge.label}
               </span>
             </div>
-            <p className="num-display mt-1.5 text-[2.25rem] font-semibold leading-none tracking-tight text-foreground sm:text-[2.85rem]">
+            <p className="num-display mt-1 text-[2.1rem] font-semibold leading-none tracking-tight text-foreground sm:text-[2.85rem]">
               {formatCLP(insights.recoverable)}
             </p>
 
-            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <span className={`inline-flex items-center rounded-full px-2 py-0.5 font-semibold ${hasFindings ? 'bg-danger-50 text-danger-700 dark:bg-danger-500/10 dark:text-danger-500' : 'bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-500'}`}>
                 {insights.counts.total} hallazgo{insights.counts.total !== 1 ? 's' : ''}
               </span>
@@ -328,16 +329,10 @@ export default async function AnalysisDetailPage({ params }: Props) {
               <span aria-hidden="true">·</span>
               <span>{analysis.total_transactions} transacciones</span>
             </div>
-
-            <div className="mt-4 border-t border-border pt-3">
-              <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Diagnóstico</p>
-              <p className="mt-1 text-xs leading-relaxed text-foreground sm:text-[13px]">
-                {summaryText}
-              </p>
-            </div>
           </div>
 
-          <div className="min-w-0 rounded-xl border border-border bg-card p-3.5 sm:p-4 lg:bg-secondary/20">
+          {/* Bloque B: CTA prominente de descarga (inmediatamente bajo el monto en móvil, panel lateral en desktop) */}
+          <div className="min-w-0 order-2 border-t border-border pt-3.5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:order-none lg:self-start lg:rounded-xl lg:border lg:border-border lg:bg-card lg:p-5 lg:pt-5">
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
               <p className="text-sm font-semibold text-foreground">
@@ -350,7 +345,7 @@ export default async function AnalysisDetailPage({ params }: Props) {
                 : 'Sin hallazgos que reclamar. Descarga este respaldo en HTML para tus registros.'}
             </p>
 
-            <div className="mt-3">
+            <div className="mt-2.5">
               <DownloadReportButton
                 analysis={analysis}
                 anomalies={anomalies}
@@ -368,6 +363,14 @@ export default async function AnalysisDetailPage({ params }: Props) {
                 className="w-full"
               />
             </div>
+          </div>
+
+          {/* Bloque C: diagnóstico ejecutivo */}
+          <div className="min-w-0 order-3 border-t border-border pt-3 lg:col-start-1 lg:row-start-2 lg:order-none">
+            <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Diagnóstico</p>
+            <p className="mt-1 text-xs leading-relaxed text-foreground sm:text-[13px]">
+              {summaryText}
+            </p>
           </div>
         </div>
       </section>

@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { AlertCircle, CheckCircle2, Share2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { trackEvent } from '@/lib/product-events'
 
 interface Props {
@@ -28,7 +27,6 @@ export default function ShareReportButton({ analysisId, fileName, className }: P
   const copyToClipboard = async (url: string) => {
     try {
       await navigator.clipboard.writeText(url)
-      toast.success('Enlace copiado al portapapeles')
       setFeedback({ type: 'success', message: 'Enlace copiado al portapapeles.' })
       void trackEvent('report_shared', { analysis_id: analysisId, method: 'clipboard' })
     } catch {
@@ -37,7 +35,7 @@ export default function ShareReportButton({ analysisId, fileName, className }: P
         message: 'No pudimos copiar el enlace automáticamente. Cópialo manualmente desde este campo:',
         url,
       })
-      toast.error('No pudimos copiar el enlace')
+      // El error inline role="alert" ya lo anuncia; evitamos toast duplicado.
     }
   }
 

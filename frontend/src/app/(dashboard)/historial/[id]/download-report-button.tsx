@@ -2,7 +2,6 @@
 
 import { AlertCircle, CheckCircle2, FileDown, Loader2, RotateCcw } from 'lucide-react'
 import { useId, useState } from 'react'
-import { toast } from 'sonner'
 import { formatCLP, getAnomalyTypeLabel, getSeverityLabel } from '@/lib/utils'
 import { escapeXml } from '@/lib/security'
 import { SEVERITY } from '@/lib/constants'
@@ -357,7 +356,7 @@ ${cobroCards}
       setErrorMessage(
         `No pudimos generar tu archivo ${FORMAT_LABEL[effectiveFormat]}. Tu reporte sigue aquí: revisa tu conexión o prueba otro formato (PDF es el más compatible) y haz clic en «Reintentar descarga».`
       )
-      toast.error('No pudimos generar la carta. Intenta nuevamente.')
+      // Solo error inline con role="alert" (evita doble anuncio de lector de pantalla).
     }
   }
 
@@ -370,29 +369,55 @@ ${cobroCards}
     <div className={layout === 'stacked' ? `flex w-full flex-col gap-2.5 ${className ?? ''}` : `flex flex-col gap-2.5 ${className ?? ''}`}>
       <div className={layout === 'stacked' ? 'flex w-full flex-col gap-2' : 'flex flex-wrap items-center gap-2'}>
         {showFormatSelect ? (
-          <>
-            <label htmlFor={selectId} className={layout === 'stacked' ? 'text-xs font-medium text-foreground' : 'sr-only'}>
-              Formato del reporte
-            </label>
-            <select
-              id={selectId}
-              value={format}
-              onChange={(event) => {
-                setFormat(event.target.value as 'pdf' | 'docx' | 'html')
-                if (status === 'error') {
-                  setStatus('idle')
-                  setErrorMessage('')
-                }
-              }}
-              disabled={loading}
-              aria-describedby={!hasSelection || status === 'error' || status === 'success' ? hintId : undefined}
-              className={`h-10 min-w-0 rounded-xl border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${layout === 'stacked' ? 'w-full' : ''}`}
-            >
-              <option value="pdf">PDF</option>
-              <option value="docx">Word (DOCX)</option>
-              <option value="html">HTML</option>
-            </select>
-          </>
+          layout === 'stacked' ? (
+            <div className="flex w-full items-center justify-between gap-2">
+              <label htmlFor={selectId} className="text-xs font-medium text-muted-foreground">
+                Formato del reporte
+              </label>
+              <select
+                id={selectId}
+                value={format}
+                onChange={(event) => {
+                  setFormat(event.target.value as 'pdf' | 'docx' | 'html')
+                  if (status === 'error') {
+                    setStatus('idle')
+                    setErrorMessage('')
+                  }
+                }}
+                disabled={loading}
+                aria-describedby={!hasSelection || status === 'error' || status === 'success' ? hintId : undefined}
+                className="h-9 min-w-0 rounded-lg border border-input bg-card px-2.5 text-xs font-medium text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              >
+                <option value="pdf">PDF</option>
+                <option value="docx">Word (DOCX)</option>
+                <option value="html">HTML</option>
+              </select>
+            </div>
+          ) : (
+            <>
+              <label htmlFor={selectId} className="sr-only">
+                Formato del reporte
+              </label>
+              <select
+                id={selectId}
+                value={format}
+                onChange={(event) => {
+                  setFormat(event.target.value as 'pdf' | 'docx' | 'html')
+                  if (status === 'error') {
+                    setStatus('idle')
+                    setErrorMessage('')
+                  }
+                }}
+                disabled={loading}
+                aria-describedby={!hasSelection || status === 'error' || status === 'success' ? hintId : undefined}
+                className="h-10 min-w-0 rounded-xl border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              >
+                <option value="pdf">PDF</option>
+                <option value="docx">Word (DOCX)</option>
+                <option value="html">HTML</option>
+              </select>
+            </>
+          )
         ) : null}
         <Button
           onClick={() => void handleDownload()}

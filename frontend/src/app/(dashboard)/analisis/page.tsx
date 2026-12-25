@@ -388,7 +388,6 @@ function AnalisisPageContent() {
             analysisId: err.analysisId,
           })
           setStep('done')
-          toast.error('El análisis tardó más de lo esperado')
           return
         }
 
@@ -404,7 +403,7 @@ function AnalisisPageContent() {
           analysisId: err.analysisId,
         })
         setStep('done')
-        toast.error(title)
+        // El error se anuncia una sola vez en el contenedor inline role="alert".
         return
       }
 
@@ -541,13 +540,13 @@ function AnalisisPageContent() {
                 <p className="text-sm font-semibold text-warning-700 dark:text-warning-500">
                   Necesitas créditos para analizar
                 </p>
-                <p className="mt-0.5 text-xs leading-relaxed text-warning-700/80 dark:text-warning-500/80">
+                <p className="mt-0.5 text-xs leading-relaxed text-warning-700 dark:text-warning-500">
                   Cada análisis consume 1 crédito. Compra un plan o usa el Plan Platino.
                 </p>
               </div>
               <Link
                 href="/precios"
-                className="shrink-0 rounded-lg bg-warning-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-warning-500"
+                className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 Ver planes
               </Link>
@@ -576,6 +575,9 @@ function AnalisisPageContent() {
                       : 'border-border bg-card hover:border-primary/40 hover:bg-secondary/30'
               }`}
             >
+              <label htmlFor="analysis-file" className="sr-only">
+                Archivo de cartola bancaria (PDF, CSV o Excel)
+              </label>
               <input
                 id="analysis-file"
                 ref={fileInputRef}
@@ -681,7 +683,7 @@ function AnalisisPageContent() {
               hasNoCredits ? (
                 <Link
                   href="/precios"
-                  className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-warning-500 text-sm font-semibold text-white shadow-sm transition-all hover:-translate-y-px hover:bg-warning-600"
+                  className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   <CreditCard className="h-4 w-4" aria-hidden="true" />
                   Comprar créditos para analizar
@@ -1048,7 +1050,7 @@ function AnalisisPageContent() {
           </p>
           <button
             onClick={() => router.push(`/historial/${result.analysisId}`)}
-            className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-warning-500 text-sm font-semibold text-white transition-colors hover:bg-warning-600"
+            className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             Desbloquear reporte
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -1108,7 +1110,7 @@ function AnalisisPageContent() {
             onClick={() => router.push(`/historial/${result.analysisId}`)}
             className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            {hasFindings ? 'Descargar carta de reclamo' : 'Ver detalle del análisis'}
+            {hasFindings ? 'Ver reporte y descargar carta' : 'Ver detalle del análisis'}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
