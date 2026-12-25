@@ -335,6 +335,7 @@ CREATE INDEX IF NOT EXISTS api_keys_key_hash_idx       ON api_keys(key_hash);
 CREATE INDEX IF NOT EXISTS api_logs_api_key_id_idx     ON api_logs(api_key_id);
 CREATE INDEX IF NOT EXISTS api_logs_created_at_idx     ON api_logs(created_at);
 CREATE INDEX IF NOT EXISTS api_logs_user_created_idx   ON api_logs(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_api_logs_user_id        ON api_logs(user_id);
 
 -- payment_methods
 CREATE INDEX IF NOT EXISTS payment_methods_user_id_idx ON payment_methods(user_id);
@@ -685,7 +686,8 @@ REVOKE ALL ON SCHEMA internal FROM PUBLIC;
 GRANT USAGE ON SCHEMA internal TO authenticated;
 
 -- Wrappers públicos
-GRANT EXECUTE ON FUNCTION public.verify_api_key(TEXT) TO anon, authenticated;
+-- verify_api_key solo service_role (revocado a anon/authenticated en migración 20261215000000).
+GRANT EXECUTE ON FUNCTION public.verify_api_key(TEXT) TO service_role;
 GRANT EXECUTE ON FUNCTION public.consume_credit(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_access_company(UUID) TO authenticated;
 
@@ -1031,23 +1033,26 @@ ALTER TABLE public.anomaly_feedback ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Users can view own anomaly feedback" ON public.anomaly_feedback;
 CREATE POLICY "Users can view own anomaly feedback"
   ON public.anomaly_feedback FOR SELECT
-  USING (auth.uid() = user_id);
+  USING ((SELECT auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can insert own anomaly feedback" ON public.anomaly_feedback;
 CREATE POLICY "Users can insert own anomaly feedback"
   ON public.anomaly_feedback FOR INSERT
-  WITH CHECK (auth.uid() = user_id);
+  WITH CHECK ((SELECT auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can update own anomaly feedback" ON public.anomaly_feedback;
 CREATE POLICY "Users can update own anomaly feedback"
   ON public.anomaly_feedback FOR UPDATE
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING ((SELECT auth.uid()) = user_id)
+  WITH CHECK ((SELECT auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can delete own anomaly feedback" ON public.anomaly_feedback;
 CREATE POLICY "Users can delete own anomaly feedback"
   ON public.anomaly_feedback FOR DELETE
-  USING (auth.uid() = user_id);
+  USING ((SELECT auth.uid()) = user_id);
+
+REVOKE ALL ON public.anomaly_feedback FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.anomaly_feedback TO authenticated;
 
 -- ============================================================
 -- SECTION 15: EVENTOS DE PRODUCTO (embudo de activación)
@@ -1124,23 +1129,23 @@ ALTER TABLE public.claim_tracking ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Users can view own claim tracking" ON public.claim_tracking;
 CREATE POLICY "Users can view own claim tracking"
   ON public.claim_tracking FOR SELECT
-  USING (auth.uid() = user_id);
+  USING ((SELECT auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can insert own claim tracking" ON public.claim_tracking;
 CREATE POLICY "Users can insert own claim tracking"
   ON public.claim_tracking FOR INSERT
-  WITH CHECK (auth.uid() = user_id);
+  WITH CHECK ((SELECT auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can update own claim tracking" ON public.claim_tracking;
 CREATE POLICY "Users can update own claim tracking"
   ON public.claim_tracking FOR UPDATE
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  USING ((SELECT auth.uid()) = user_id)
+  WITH CHECK ((SELECT auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS "Users can delete own claim tracking" ON public.claim_tracking;
 CREATE POLICY "Users can delete own claim tracking"
   ON public.claim_tracking FOR DELETE
-  USING (auth.uid() = user_id);
+  USING ((SELECT auth.uid()) = user_id);
 
 DROP TRIGGER IF EXISTS claim_tracking_updated_at ON public.claim_tracking;
 CREATE TRIGGER claim_tracking_updated_at
@@ -1154,6 +1159,9 @@ ALTER TABLE public.claim_tracking
 CREATE INDEX IF NOT EXISTS idx_claim_tracking_reminder_due
   ON public.claim_tracking(status, sent_at)
   WHERE reminder_sent_at IS NULL;
+
+REVOKE ALL ON public.claim_tracking FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.claim_tracking TO authenticated;
 
 -- ============================================================
 -- SECTION 17: IDEMPOTENCIA DE WEBHOOKS DE PAGO (MercadoPago)
@@ -1696,8 +1704,8 @@ BEGIN
 END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.verify_api_key(TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.verify_api_key(TEXT) TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION public.verify_api_key(TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.verify_api_key(TEXT) TO service_role;
 
 -- internal.consume_credit
 CREATE OR REPLACE FUNCTION internal.consume_credit(p_user_id UUID, p_company_id UUID DEFAULT NULL)
@@ -2046,6 +2054,94 @@ BEGIN
       'cleanup-old-api-logs',
       '0 3 * * *',
       'SELECT public.cleanup_old_api_logs();'
+    );
+  END IF;
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
+
+-- =============================================
+-- Hardening P0 restante (2026-12-14)
+-- =============================================
+
+-- Revocar TRUNCATE/TRIGGER/REFERENCES en todas las tablas public.
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('REVOKE TRUNCATE, TRIGGER, REFERENCES ON TABLE %I.%I FROM anon, authenticated, PUBLIC', r.schemaname, r.tablename);
+  END LOOP;
+END $$;
+
+-- RLS en todas las tablas public.
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN SELECT schemaname, tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY', r.schemaname, r.tablename);
+  END LOOP;
+END $$;
+
+-- Retención append-only.
+CREATE OR REPLACE FUNCTION public.cleanup_append_only_tables(p_retention_days INTEGER DEFAULT 90)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_cutoff TIMESTAMPTZ := pg_catalog.now() - (p_retention_days || ' days')::INTERVAL;
+  v_api_logs BIGINT := 0;
+  v_events BIGINT := 0;
+  v_payment_events BIGINT := 0;
+  v_raw_data BIGINT := 0;
+BEGIN
+  IF to_regclass('public.api_logs') IS NOT NULL THEN
+    DELETE FROM public.api_logs WHERE created_at < v_cutoff;
+    GET DIAGNOSTICS v_api_logs = ROW_COUNT;
+  END IF;
+
+  IF to_regclass('public.events') IS NOT NULL THEN
+    DELETE FROM public.events WHERE created_at < v_cutoff;
+    GET DIAGNOSTICS v_events = ROW_COUNT;
+  END IF;
+
+  IF to_regclass('public.payment_events') IS NOT NULL THEN
+    -- payment_events usa processed_at (no tiene columna created_at).
+    DELETE FROM public.payment_events WHERE processed_at < v_cutoff;
+    GET DIAGNOSTICS v_payment_events = ROW_COUNT;
+  END IF;
+
+  IF to_regclass('public.analyses') IS NOT NULL THEN
+    UPDATE public.analyses
+       SET raw_data = NULL
+     WHERE created_at < v_cutoff
+       AND raw_data IS NOT NULL;
+    GET DIAGNOSTICS v_raw_data = ROW_COUNT;
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'api_logs', v_api_logs,
+    'events', v_events,
+    'payment_events', v_payment_events,
+    'raw_data_nulled', v_raw_data,
+    'cutoff', v_cutoff
+  );
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.cleanup_append_only_tables(INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cleanup_append_only_tables(INTEGER) TO service_role;
+
+-- Programar retención append-only vía pg_cron si existe (cleanup_old_api_logs ya se programa arriba).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    PERFORM cron.schedule(
+      'cleanup-append-only-tables',
+      '30 3 * * *',
+      'SELECT public.cleanup_append_only_tables(90);'
     );
   END IF;
 EXCEPTION WHEN OTHERS THEN
