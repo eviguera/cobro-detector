@@ -587,7 +587,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- verify_api_key (wrapper público: SECURITY DEFINER, necesario para auth sin sesión)
+-- verify_api_key (wrapper público: SECURITY DEFINER; grants finales solo service_role, ver sección hardening 20261215)
 CREATE OR REPLACE FUNCTION public.verify_api_key(key_text TEXT)
 RETURNS TABLE (
   valid BOOLEAN,
@@ -648,15 +648,19 @@ AS $$
 -- can_access_company (core: SECURITY DEFINER en schema privado)
 CREATE OR REPLACE FUNCTION internal.can_access_company(company_uuid UUID)
 RETURNS BOOLEAN
-SET search_path = 'public'
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
 AS $$
 DECLARE
   company_accountant UUID;
 BEGIN
-  SELECT accountant_id INTO company_accountant FROM companies WHERE id = company_uuid;
+  SELECT accountant_id INTO company_accountant
+    FROM public.companies
+   WHERE id = company_uuid;
   RETURN company_accountant = auth.uid();
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
 -- can_access_company (wrapper público: SECURITY INVOKER)
 CREATE OR REPLACE FUNCTION public.can_access_company(company_uuid UUID)
