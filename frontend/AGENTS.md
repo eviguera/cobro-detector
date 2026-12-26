@@ -92,8 +92,8 @@ El skill `cobro-detector-db` (`.agents/skills/cobro-detector-db/SKILL.md`) es la
 - **Nunca usar `apply_migration`** para cambios iterativos. Usar `execute_sql` (MCP). Luego correr advisors.
 - `handle_new_user()` está en schema `public` (SECURITY DEFINER, `SET search_path = 'public'`). Ejecución revocada a `anon`/`authenticated`.
 - Todas las tablas RLS usan `auth.uid() = user_id`.
-- Flujo API keys: hash SHA-256 en `api_keys.key_hash` → RPC `internal.verify_api_key`. `authenticateApiRequest()` en `src/lib/api-auth.ts`.
-- **NO modificar** `public.verify_api_key`: es SECURITY DEFINER ejecutable por `anon` intencionalmente (necesario para validar API keys sin sesión). El advisor de Supabase lo reporta como warning pero es por diseño.
+- Flujo API keys: hash SHA-256 en `api_keys.key_hash` → caller real `api-svc` (`POST /v1/verify`) llama RPC `public.verify_api_key` con `service_role` (`api-svc/src/routes/auth.ts:13-14`, `api-svc/src/infrastructure/supabase-api-key-repository.ts:12`; `internal.verify_api_key` solo corre dentro del wrapper público). `authenticateApiRequest()` en `src/lib/api-auth.ts` (cliente `anon` de `@supabase/ssr`) no tiene llamadores en el repo (código legacy/huérfano).
+- **Permisos de `public.verify_api_key`**: SECURITY DEFINER ejecutable **solo por `service_role`** (`anon` revocado en `20261208000000`; `authenticated` revocado en `20261215000000`; `scripts/verify-db-hardening.sql` exige que `anon`/`authenticated` no puedan ejecutarla). No reabrir a `anon`/`authenticated`; validar API keys desde `api-svc` vía HTTP con `service_role`.
 
 ## Flujo de Pagos
 

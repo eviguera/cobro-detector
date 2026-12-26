@@ -218,7 +218,8 @@ SELECT r.rolname,
   FROM pg_roles r
  WHERE r.rolname IN ('anon', 'authenticated', 'service_role')
  ORDER BY 1;
--- esperado: anon = f|f; authenticated = t|f; service_role = t|t
+-- esperado tras esta ventana (hasta 20261208): anon = f|f; authenticated = t|f; service_role = t|t
+-- Nota post-20261215000000 (estado final del repo): 20261215 revoca también authenticated -> anon = f|f; authenticated = f|f; service_role = t|t (lo exige scripts/verify-db-hardening.sql actual).
 
 SELECT p.proname, p.proconfig
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

@@ -7,7 +7,7 @@
 - Usar helper `tables(client)` (`src/lib/supabase/db.ts`) para DB server-side (@supabase/ssr 0.10.3 infiere `never`).
 - **Dinero solo en RPCs atómicas** `SECURITY DEFINER` con locks. Nunca lógica de dinero fuera de transacciones.
 - **RLS por `auth.uid()`**; `service_role` solo server-side; `internal.*` restringido.
-- `public.verify_api_key` ejecutable por `anon` es **intencional** (no "corregir").
+- `public.verify_api_key` (SECURITY DEFINER) es ejecutable **solo por `service_role`** (excepción intencional server-side para `api-svc`); `anon` fue revocado en `20261208000000` y `authenticated` en `20261215000000` (no reabrir a `anon`/`authenticated`).
 
 ## Migraciones
 - Dos fuentes: `frontend/supabase/schema.sql` (fresh install) + `supabase/migrations/*.sql` (historial).
