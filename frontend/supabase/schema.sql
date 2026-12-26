@@ -640,10 +640,10 @@ CREATE OR REPLACE FUNCTION public.consume_credit(p_company_id UUID DEFAULT NULL)
 RETURNS BOOLEAN
 SET search_path = ''
 AS $$
-BEGIN
-  RETURN internal.consume_credit(auth.uid(), p_company_id);
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+      BEGIN
+        RETURN internal.consume_credit(auth.uid(), p_company_id);
+      END;
+      $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- can_access_company (core: SECURITY DEFINER en schema privado)
 CREATE OR REPLACE FUNCTION internal.can_access_company(company_uuid UUID)
@@ -663,10 +663,10 @@ CREATE OR REPLACE FUNCTION public.can_access_company(company_uuid UUID)
 RETURNS BOOLEAN
 SET search_path = ''
 AS $$
-BEGIN
-  RETURN internal.can_access_company(company_uuid);
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+      BEGIN
+        RETURN internal.can_access_company(company_uuid);
+      END;
+      $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 CREATE OR REPLACE FUNCTION public.cleanup_old_api_logs()
 RETURNS void
