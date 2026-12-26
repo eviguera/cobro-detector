@@ -18,7 +18,7 @@
 --      el `;` del SELECT manteniendo la sesión en read-only (o usa psql).
 --   2) psql local/remoto (solo lectura): psql -X -v ON_ERROR_STOP=1 -f scripts/verify-cloud-drift.sql "$DATABASE_URL"
 --
--- local_versions se generó desde supabase/migrations/*.sql en commit c79b592ebaee4db992841ccff7eb96e4ba005ceb (main).
+-- local_versions se refrescó desde supabase/migrations/*.sql en commit 8dcfd4c660de62f584c626441575e3f7aa62462d (main, incluye 20261225000000).
 -- Para refrescar: reemplaza la lista VALUES de local_versions con los prefijos de versión
 -- (antes del primer "_") de `ls supabase/migrations/*.sql | sort`.
 --
@@ -39,7 +39,8 @@ local_versions(version) AS (
     ('20261208000000'),
     ('20261213000000'),
     ('20261214000000'),
-    ('20261215000000')
+    ('20261215000000'),
+    ('20261225000000')
 ),
 lv AS (
   SELECT version::text AS version FROM local_versions
@@ -140,7 +141,7 @@ FROM (
          'INFO',
          'supabase/migrations',
          'count=' || (SELECT count(*)::text FROM lv)
-           || '; sha=' || 'c79b592ebaee4db992841ccff7eb96e4ba005ceb'
+           || '; sha=' || '8dcfd4c660de62f584c626441575e3f7aa62462d'
            || '; versions=' || COALESCE((SELECT string_agg(version, ', ' ORDER BY version) FROM lv), '(none)')
   UNION ALL
   SELECT '00_meta', 3, 'META.REMOTE_VERSIONS',
