@@ -29,8 +29,9 @@ fi
 if [ "$#" -eq 0 ]; then
   FILES=("$MIGRATIONS_DIR/20261109_security_hardening.sql")
 elif [ "$1" = "chain" ]; then
-  # Cadena relevante (idempotente donde aplique). Requiere ventana coordinada con
-  # deploy para 20261110000200_analyses_paywall.sql (breaking).
+  # Cadena post-hardening completa (idempotente donde aplique). Requiere ventana
+  # coordinada con deploy para 20261110000200_analyses_paywall.sql (breaking).
+  # Lista explícita (no glob) para no recoger archivos locales de prueba.
   FILES=(
     "$MIGRATIONS_DIR/20261109_security_hardening.sql"
     "$MIGRATIONS_DIR/20261110000100_analyses_schema_align.sql"
@@ -41,6 +42,11 @@ elif [ "$1" = "chain" ]; then
     "$MIGRATIONS_DIR/20261119000000_reconcile_product_events.sql"
     "$MIGRATIONS_DIR/20261119000100_db_hardening_scalability.sql"
     "$MIGRATIONS_DIR/20261123000000_db_hardening_fixes.sql"
+    "$MIGRATIONS_DIR/20261208000000_db_hardening2_p0.sql"
+    "$MIGRATIONS_DIR/20261213000000_db_improvements_security_ux.sql"
+    "$MIGRATIONS_DIR/20261214000000_cross_area_rls_upserts.sql"
+    "$MIGRATIONS_DIR/20261215000000_hardening_p0_remaining.sql"
+    "$MIGRATIONS_DIR/20261225000000_retencion_crecimiento_acotado.sql"
   )
 else
   FILES=()
@@ -118,3 +124,11 @@ verify "select 'RPC ' || p.proname || ' service_role=' || has_function_privilege
         order by 1"
 verify "select 'referrals único en referred_user_id: ' ||
         coalesce((select 'sí' from pg_indexes where tablename='referrals' and indexname='referrals_referred_user_id_key'), 'NO')"
+verify "select 'retención EXECUTE (sr/anon/auth) ' || p.proname || ': ' ||
+        has_function_privilege('service_role', p.oid, 'EXECUTE') || '/' ||
+        has_function_privilege('anon', p.oid, 'EXECUTE') || '/' ||
+        has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname='public'
+          and p.proname in ('cleanup_old_api_logs','cleanup_append_only_tables','run_retention_maintenance','restore_analysis_raw_data')
+        order by 1"
