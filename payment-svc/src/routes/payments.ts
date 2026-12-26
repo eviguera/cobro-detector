@@ -112,16 +112,39 @@ export async function paymentRoutes(app: FastifyInstance) {
     const data = { ...parsed.data, userId: user.id }
 
     // El createUnlockPayment adjunta el análisis al pago: valida ownership server-side.
-    const { data: analysisRow } = await supabase
+    // Solo columnas base de `analyses` (existen pre y post paywall 20261110000200;
+    // no pedimos `plan` ni `credit_consumed_at` para no fallar con PGRST204/42703
+    // si `20261110000100` tampoco se aplicó). Se lee con service_role, que no se
+    // ve afectado por el REVOKE SELECT de columnas a `authenticated`.
+    const { data: analysisRow, error: analysisError } = await supabase
       .from('analyses')
-      .select('id, user_id, recoverable_amount')
+      .select('id, user_id, recoverable_amount, status')
       .eq('id', data.analysisId)
       .single()
+
+    // PGRST116 = ninguna fila. Un error real (DB caída, permisos, drift de schema)
+    // NO es un 404: devolver 404 ocultaría una falla de infraestructura al cliente.
+    if (analysisError && analysisError.code !== 'PGRST116') {
+      request.log.error({ err: analysisError }, 'unlock analysis lookup failed')
+      return reply.status(500).send({ error: 'Internal Server Error' })
+    }
     if (!analysisRow) {
       return reply.status(404).send({ error: 'Analysis not found' })
     }
     if (analysisRow.user_id !== user.id) {
       return reply.status(403).send({ error: 'Forbidden: analysis belongs to another user' })
+    }
+
+    // Un análisis `completed` ya tiene el reporte desbloqueado (tanto pre paywall
+    // como en `get_analysis_report`): no se vuelve a cobrar el 20% de success fee
+    // (p. ej. a un usuario de plan credits que ya consumió su crédito).
+    if (analysisRow.status === 'completed') {
+      return reply.send({ unlocked: true })
+    }
+    // Solo `awaiting_payment` corresponde a pago de desbloqueo Platino; bloqueamos
+    // `processing`/`pending`/`error` para no cobrar sobre análisis no listos/fallidos.
+    if (typeof analysisRow.status === 'string' && analysisRow.status !== 'awaiting_payment') {
+      return reply.status(409).send({ error: 'Analysis is not awaiting payment' })
     }
 
     try {
