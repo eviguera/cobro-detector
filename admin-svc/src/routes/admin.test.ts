@@ -6,10 +6,20 @@ import { adminRoutes } from './admin.js'
 interface DbMockData {
   profilesCount: number
   analyses: Array<Record<string, unknown>>
+  events: Array<Record<string, unknown>>
   orders: Array<Record<string, unknown>>
   anomalies: Array<Record<string, unknown>>
   profiles: Array<Record<string, unknown>>
   failingTable?: string
+}
+
+const emptyNorthStar = {
+  currency: 'CLP',
+  monthBasis: 'first_action_at_utc',
+  totalAmount: 0,
+  totalAnalyses: 0,
+  byMonth: [],
+  byMonthAndBank: [],
 }
 
 const mockState = vi.hoisted(() => {
@@ -20,9 +30,10 @@ const mockState = vi.hoisted(() => {
     return {
       profilesCount: 150,
       analyses: [
-        { id: 'a1', status: 'completed', user_id: 'user-1', recoverable_amount: 15000 },
-        { id: 'a2', status: 'completed', user_id: 'user-2', recoverable_amount: 25000 },
+        { id: 'a1', status: 'completed', user_id: 'user-1', recoverable_amount: 15000, bank: 'BCI' },
+        { id: 'a2', status: 'completed', user_id: 'user-2', recoverable_amount: 25000, bank: 'Santander' },
       ],
+      events: [],
       orders: [
         { amount_clp: 19900, status: 'paid' },
         { amount_clp: 29900, status: 'paid' },
@@ -54,6 +65,8 @@ vi.mock('../infrastructure/adapters/supabase-client.js', () => {
         return { count: data.profilesCount, data: data.profiles, error: null }
       case 'analyses':
         return { data: data.analyses, error: null }
+      case 'events':
+        return { data: data.events, error: null }
       case 'orders':
         return { data: data.orders, error: null }
       case 'anomalies':
@@ -68,16 +81,50 @@ vi.mock('../infrastructure/adapters/supabase-client.js', () => {
       from: vi.fn((table: string) => ({
         select: vi.fn((_columns: string, _options?: any) => {
           const res = resultForTable(table)
-          const promise = Promise.resolve(res)
-          const query = Object.assign(promise, {
+          const inFilters: Array<{ col: string; values: unknown[] }> = []
+          let orderCol: string | null = null
+          let rangeFrom: number | null = null
+          let rangeTo: number | null = null
+
+          const resolveResult = () => {
+            if (table === 'profiles' || res.error || !Array.isArray(res.data)) return res
+            let rows = [...res.data]
+            for (const f of inFilters) rows = rows.filter((r) => f.values.includes(r[f.col]))
+            if (orderCol) {
+              const col = orderCol
+              rows.sort((a, b) => String(a[col] ?? '').localeCompare(String(b[col] ?? '')))
+            }
+            const count = rows.length
+            if (rangeFrom !== null && rangeTo !== null) rows = rows.slice(rangeFrom, rangeTo + 1)
+            return { data: rows, error: null, count }
+          }
+
+          const query: Record<string, unknown> = {
             eq: vi.fn(() => query),
+            in: vi.fn((col: string, values: unknown[]) => {
+              inFilters.push({ col, values })
+              return query
+            }),
+            order: vi.fn((col: string) => {
+              orderCol = col
+              return query
+            }),
+            range: vi.fn((from: number, to: number) => {
+              rangeFrom = from
+              rangeTo = to
+              return query
+            }),
             // /health acota el chequeo (timeout + sin retries) antes de limit.
             abortSignal: vi.fn(() => query),
             retry: vi.fn(() => query),
             // /health usa query -> select -> limit antes de resolver.
             limit: vi.fn(() => query),
             maybeSingle: vi.fn(() => Promise.resolve({ data: { is_admin: true }, error: null })),
-          })
+            then: (
+              onFulfilled?: ((value: unknown) => unknown) | null,
+              onRejected?: ((reason: unknown) => unknown) | null,
+            ) => Promise.resolve().then(resolveResult).then(onFulfilled, onRejected),
+          }
           return query
         }),
       })),
@@ -205,6 +252,44 @@ describe('admin routes', () => {
         totalRecovered: 40000,
         revenue: 49800,
         activeUsers: 2,
+        northStar: emptyNorthStar,
+      })
+    })
+
+    it('incluye northStar calculado desde analyses + events en GET /v1/metrics', async () => {
+      mockState.state.current!.events = [
+        {
+          id: 'e1',
+          user_id: 'user-1',
+          event_type: 'report_downloaded',
+          metadata: { analysis_id: 'a1', format: 'pdf' },
+          created_at: '2026-05-10T10:00:00Z',
+        },
+        {
+          id: 'e2',
+          user_id: 'user-2',
+          event_type: 'claim_marked',
+          metadata: { analysis_id: 'a2', status: 'sent' },
+          created_at: '2026-06-12T10:00:00Z',
+        },
+      ]
+
+      const res = await app.inject({ method: 'GET', url: '/v1/metrics' })
+
+      expect(res.statusCode).toBe(200)
+      expect(res.json().northStar).toEqual({
+        currency: 'CLP',
+        monthBasis: 'first_action_at_utc',
+        totalAmount: 40000,
+        totalAnalyses: 2,
+        byMonth: [
+          { month: '2026-05', amount: 15000, analysesCount: 1 },
+          { month: '2026-06', amount: 25000, analysesCount: 1 },
+        ],
+        byMonthAndBank: [
+          { month: '2026-05', bank: 'BCI', amount: 15000, analysesCount: 1 },
+          { month: '2026-06', bank: 'Santander', amount: 25000, analysesCount: 1 },
+        ],
       })
     })
   })

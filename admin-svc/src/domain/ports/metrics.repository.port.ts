@@ -1,3 +1,11 @@
+import type { NorthStarMetrics } from '../north-star.js'
+
+export type {
+  NorthStarMetrics,
+  NorthStarMonthBucket,
+  NorthStarMonthBankBucket,
+} from '../north-star.js'
+
 export interface DashboardMetrics {
   totalUsers: number
   totalAnalyses: number
@@ -5,6 +13,8 @@ export interface DashboardMetrics {
   totalRecovered: number
   revenue: number
   activeUsers: number
+  /** North-star: monto recuperable neto llevado a acción por mes y banco (Item 27). */
+  northStar: NorthStarMetrics
 }
 
 export interface SystemHealth {
