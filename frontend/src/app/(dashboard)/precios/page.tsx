@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { CheckCircle2, Zap, Percent, ShieldCheck } from 'lucide-react'
+import { CheckCircle2, Zap, Percent, ShieldCheck, Info } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import type { Credits } from '@/types/database.types'
 import {
@@ -38,7 +38,14 @@ const FAQ = [
 
 export const metadata: Metadata = { title: 'Planes y créditos' }
 
-export default async function PreciosPage() {
+interface PreciosPageProps {
+  searchParams?: Promise<{ motivo?: string | string[] }>
+}
+
+export default async function PreciosPage({ searchParams }: PreciosPageProps = {}) {
+  const resolvedSearchParams = searchParams ? await searchParams : {}
+  const showNoCreditsNotice = resolvedSearchParams.motivo === 'sin-creditos'
+
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
@@ -75,6 +82,21 @@ export default async function PreciosPage() {
           )}
         </p>
       </div>
+
+      {showNoCreditsNotice ? (
+        <div
+          role="status"
+          className="mb-8 flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 p-4 text-warning-700 dark:border-warning-500/25 dark:bg-warning-500/10 dark:text-warning-500 sm:p-5"
+        >
+          <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">No tienes créditos disponibles para analizar</p>
+            <p className="mt-1 text-xs leading-relaxed sm:text-sm">
+              Tu análisis no se inició y no se descontó crédito. Puedes comprar un pack de créditos (no vencen) o usar el Plan Platino sin costo fijo: pagas el 20% solo si encontramos cobros.
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       {/* Comparación compacta (móvil): misma data, sin scroll horizontal */}
       <PlanComparison

@@ -12,7 +12,7 @@ interface PriorityGaugeProps {
 const PRIORITY_STYLES = {
   alta: { ring: 'stroke-danger-500', text: 'text-danger-600 dark:text-danger-500', label: 'Prioridad alta' },
   media: { ring: 'stroke-warning-500', text: 'text-warning-600 dark:text-warning-500', label: 'Prioridad media' },
-  baja: { ring: 'stroke-brand-500', text: 'text-brand-600 dark:text-brand-300', label: 'Prioridad baja' },
+  baja: { ring: 'stroke-primary', text: 'text-primary', label: 'Prioridad baja' },
   ninguna: { ring: 'stroke-success-500', text: 'text-success-600 dark:text-success-500', label: 'Sin hallazgos' },
 } as const
 

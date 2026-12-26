@@ -51,11 +51,10 @@ export function BottomNav() {
           <button
             type="button"
             onClick={openMenu}
-            aria-label="Abrir menu"
-            className="flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-muted-foreground transition-colors"
+            className="flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
-            <span>Mas</span>
+            <span>Menú</span>
           </button>
         </li>
       </ul>

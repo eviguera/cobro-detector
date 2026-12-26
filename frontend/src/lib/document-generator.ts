@@ -1,6 +1,5 @@
 import type { Analysis, DetectedAnomaly } from '@/domain'
 import { formatCLP } from '@/lib/utils'
-import { escapeXml } from '@/lib/security'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let docxModule: any = null
@@ -18,6 +17,57 @@ const getPdfLib = async () => {
     pdfLibModule = await import('pdf-lib')
   }
   return pdfLibModule
+}
+
+/**
+ * pdf-lib con StandardFonts.Helvetica usa codificación WinAnsi (CP1252).
+ * Cualquier carácter fuera de ese set (flechas "→", emojis, "≤", etc.) hace
+ * que `font.encodeText` lance `WinAnsi cannot encode` y tumba toda la descarga.
+ *
+ * Esta función conserva letras españolas, ñ, ¿, ¡, símbolos moneda europeos y
+ * signos tipográficos WinAnsi, traduce operadores comunes a ASCII y elimina de
+ * forma limpia el resto (sin dejar dobles espacios).
+ */
+const CP1252_EXTRA = new Set(Array.from('€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ'))
+
+const WIN_ANSI_REPLACEMENTS: Record<string, string> = {
+  '→': '->',
+  '←': '<-',
+  '↔': '<->',
+  '⇒': '=>',
+  '≤': '<=',
+  '≥': '>=',
+  '≠': '!=',
+  '✓': '',
+  '✔': '',
+  '✗': '',
+  '✘': '',
+}
+
+function isWinAnsiChar(char: string): boolean {
+  const code = char.codePointAt(0) ?? 0
+  if (code >= 0x20 && code <= 0x7e) return true
+  if (code >= 0xa0 && code <= 0xff) return true
+  return CP1252_EXTRA.has(char)
+}
+
+export function toWinAnsiText(input: string): string {
+  const source = String(input ?? '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  let out = ''
+  for (const char of source) {
+    if (isWinAnsiChar(char)) {
+      out += char
+    } else if (Object.prototype.hasOwnProperty.call(WIN_ANSI_REPLACEMENTS, char)) {
+      out += WIN_ANSI_REPLACEMENTS[char]
+    } else {
+      // Carácter no representable en WinAnsi (emoji, símbolo raro): se omite.
+    }
+  }
+  return out.replace(/ {2,}/g, ' ').trim()
 }
 
 function evidenceLine(anomaly: DetectedAnomaly): string {
@@ -44,7 +94,11 @@ interface LetterData {
   date: string
 }
 
-async function generateComplaintLetter(data: LetterData): Promise<Document> {
+/**
+ * Construye la carta formal DOCX. `docx` escapa XML internamente: pasar texto
+ * plano evita doble escape (`&amp;amp;`) en el documento descargado.
+ */
+async function generateComplaintLetter(data: LetterData): Promise<unknown> {
   const docx = await getDocx()
   const { Document, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, HeadingLevel } = docx
   const { analysis, anomalies, bankName, businessName, userName, rut, date } = data
@@ -66,7 +120,7 @@ async function generateComplaintLetter(data: LetterData): Promise<Document> {
           new Paragraph({
             children: [
               new TextRun({
-                text: `Fecha: ${escapeXml(date)}`,
+                text: `Fecha: ${date}`,
                 bold: true,
               }),
             ],
@@ -81,19 +135,19 @@ async function generateComplaintLetter(data: LetterData): Promise<Document> {
           new Paragraph({
             children: [
               new TextRun({ text: 'Nombre: ', bold: true }),
-              new TextRun(escapeXml(userName || 'No especificado')),
+              new TextRun(userName || 'No especificado'),
             ],
           }),
           new Paragraph({
             children: [
               new TextRun({ text: 'RUT: ', bold: true }),
-              new TextRun(escapeXml(rut || 'No especificado')),
+              new TextRun(rut || 'No especificado'),
             ],
           }),
           new Paragraph({
             children: [
               new TextRun({ text: 'Empresa: ', bold: true }),
-              new TextRun(escapeXml(businessName || 'No especificado')),
+              new TextRun(businessName || 'No especificado'),
             ],
             spacing: { after: 200 },
           }),
@@ -106,7 +160,7 @@ async function generateComplaintLetter(data: LetterData): Promise<Document> {
           new Paragraph({
             children: [
               new TextRun({ text: 'Banco: ', bold: true }),
-              new TextRun(escapeXml(bankName || analysis.bank || 'No especificado')),
+              new TextRun(bankName || analysis.bank || 'No especificado'),
             ],
           }),
           new Paragraph({
@@ -151,26 +205,26 @@ async function generateComplaintLetter(data: LetterData): Promise<Document> {
                   }),
                 ],
               }),
-              ...anomalies.map(anomaly =>
+              ...anomalies.map((anomaly: DetectedAnomaly) =>
                 new TableRow({
                   children: [
                     new TableCell({
-                      children: [new Paragraph({ children: [new TextRun(escapeXml(anomaly.type.replace('_', ' ').toUpperCase()))] })],
+                      children: [new Paragraph({ children: [new TextRun({ text: anomaly.type.replace('_', ' ').toUpperCase(), bold: true })] })],
                     }),
                     new TableCell({
                       children: [
-                        new Paragraph(escapeXml(anomaly.title || '')),
-                        new Paragraph({ children: [new TextRun({ text: escapeXml(anomaly.description || ''), size: 8 })] }),
-                        new Paragraph({ children: [new TextRun({ text: escapeXml(evidenceLine(anomaly)), size: 8, italics: true })] }),
+                        new Paragraph({ children: [new TextRun({ text: anomaly.title || '', bold: true })] }),
+                        new Paragraph({ children: [new TextRun({ text: anomaly.description || '', size: 20 })] }),
+                        new Paragraph({ children: [new TextRun({ text: evidenceLine(anomaly), size: 20, italics: true })] }),
                       ],
                     }),
                     new TableCell({
-                      children: [new Paragraph({ children: [new TextRun(formatCLP(anomaly.recoverableAmount))] })],
+                      children: [new Paragraph({ children: [new TextRun({ text: formatCLP(anomaly.recoverableAmount) })] })],
                     }),
                   ],
                 })
               ),
-                new TableRow({
+              new TableRow({
                 children: [
                   new TableCell({
                     children: [new Paragraph({ children: [new TextRun({ text: 'TOTAL', bold: true })] })],
@@ -211,12 +265,12 @@ async function generateComplaintLetter(data: LetterData): Promise<Document> {
           }),
           new Paragraph({
             children: [
-              new TextRun(`RUT: ${rut || 'No especificado'}`),
+              new TextRun({ text: `RUT: ${rut || 'No especificado'}` }),
             ],
           }),
           new Paragraph({
             children: [
-              new TextRun(`Empresa: ${businessName || 'No especificado'}`),
+              new TextRun({ text: `Empresa: ${businessName || 'No especificado'}` }),
             ],
           }),
 
@@ -239,124 +293,203 @@ export async function generateWordDocument(data: LetterData): Promise<Uint8Array
   return new Uint8Array(buffer)
 }
 
+interface PdfFontLike {
+  widthOfTextAtSize: (text: string, size: number) => number
+}
+
+/** Envuelve texto respetando el ancho real medido con la fuente (sin cortar palabras salvo tokens muy largos). */
+export function wrapPlainText(
+  text: string,
+  font: PdfFontLike,
+  size: number,
+  maxWidth: number
+): string[] {
+  const clean = text.trim()
+  if (!clean) return []
+  const words = clean.split(' ')
+  const lines: string[] = []
+  let current = ''
+
+  const pushWord = (word: string) => {
+    if (!current) {
+      if (font.widthOfTextAtSize(word, size) <= maxWidth) {
+        current = word
+        return
+      }
+      // Token más ancho que la columna: partir por caracteres.
+      let chunk = ''
+      for (const ch of word) {
+        if (font.widthOfTextAtSize(chunk + ch, size) > maxWidth && chunk) {
+          lines.push(chunk)
+          chunk = ch
+        } else {
+          chunk += ch
+        }
+      }
+      current = chunk
+      return
+    }
+    const candidate = `${current} ${word}`
+    if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
+      current = candidate
+    } else {
+      lines.push(current)
+      current = ''
+      pushWord(word)
+    }
+  }
+
+  for (const word of words) pushWord(word)
+  if (current) lines.push(current)
+  return lines
+}
+
 export async function generatePDFDocument(data: LetterData): Promise<Uint8Array> {
   const pdfLib = await getPdfLib()
   const { PDFDocument, rgb, StandardFonts } = pdfLib
 
   const pdfDoc = await PDFDocument.create()
-  const page = pdfDoc.addPage([595.28, 841.89])
-  const { height } = page.getSize()
-  const fontSize = 12
+  const PAGE_SIZE: [number, number] = [595.28, 841.89]
+  let currentPage = pdfDoc.addPage(PAGE_SIZE)
+  const { height } = currentPage.getSize()
+  const LEFT = 50
+  const MAX_WIDTH = 495.28
+  const TOP_Y = height - 50
+  const BOTTOM_LIMIT = 64
+
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
   const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
 
   const totalRecoverable = data.anomalies.reduce((sum, a) => sum + a.recoverableAmount, 0)
 
-  let currentPage = page
-  let yPosition = height - 50
+  let yPosition = TOP_Y
 
-  function drawOrNewPage(drawFn: (_page: typeof currentPage) => number): void {
-    if (yPosition < 100) {
-      currentPage = pdfDoc.addPage([595.28, 841.89])
-      yPosition = height - 50
+  function ensureSpace(neededHeight: number): void {
+    if (yPosition - neededHeight < BOTTOM_LIMIT) {
+      currentPage = pdfDoc.addPage(PAGE_SIZE)
+      yPosition = TOP_Y
     }
-    yPosition = drawFn(currentPage)
   }
 
-  currentPage.drawText('CARTA DE RECLAMO FORMAL', {
-    x: 50, y: yPosition, size: 18, font: boldFont, color: rgb(0, 0, 0),
-  })
-  yPosition -= 30
+  interface DrawTextOptions {
+    fontRef?: unknown
+    size?: number
+    color?: unknown
+    indent?: number
+    gapAfter?: number
+  }
 
-  currentPage.drawText(`Fecha: ${escapeXml(data.date)}`, {
-    x: 50, y: yPosition, size: fontSize, font: boldFont,
-  })
-  yPosition -= 25
+  function drawWrapped(rawText: string, options: DrawTextOptions = {}): void {
+    const clean = toWinAnsiText(rawText)
+    const size = options.size ?? 11
+    const activeFont = options.fontRef ?? font
+    const lineHeight = Math.round(size * 1.45 * 10) / 10
+    const indent = options.indent ?? 0
+    const lines = clean
+      ? wrapPlainText(clean, activeFont as PdfFontLike, size, MAX_WIDTH - indent)
+      : []
 
-  currentPage.drawText('DATOS DEL RECLAMANTE', {
-    x: 50, y: yPosition, size: 14, font: boldFont,
-  })
-  yPosition -= 20
-
-  drawOrNewPage((_p) => { currentPage.drawText(`Nombre: ${escapeXml(data.userName ?? 'No especificado')}`, { x: 50, y: yPosition, size: fontSize, font }); return yPosition - 18 })
-  drawOrNewPage((_p) => { currentPage.drawText(`RUT: ${escapeXml(data.rut ?? 'No especificado')}`, { x: 50, y: yPosition, size: fontSize, font }); return yPosition - 18 })
-  drawOrNewPage((_p) => { currentPage.drawText(`Empresa: ${escapeXml(data.businessName ?? 'No especificado')}`, { x: 50, y: yPosition, size: fontSize, font }); return yPosition - 25 })
-
-  currentPage.drawText('DATOS DEL BANCO', {
-    x: 50, y: yPosition, size: 14, font: boldFont,
-  })
-  yPosition -= 20
-  drawOrNewPage((_p) => { currentPage.drawText(`Banco: ${escapeXml(data.bankName ?? '')}`, { x: 50, y: yPosition, size: fontSize, font }); return yPosition - 18 })
-  drawOrNewPage((_p) => { currentPage.drawText(`Período: ${data.analysis.period_start || 'N/A'} al ${data.analysis.period_end || 'N/A'}`, { x: 50, y: yPosition, size: fontSize, font }); return yPosition - 25 })
-
-  currentPage.drawText('MOTIVO DEL RECLAMO', {
-    x: 50, y: yPosition, size: 14, font: boldFont,
-  })
-  yPosition -= 20
-
-  const motivo = 'Por medio de la presente, me dirijo a Uds. para formular reclamo formal por cobros indebidos detectados en el estado de cuenta correspondiente al período antes mencionado.'
-  drawOrNewPage((_p) => { currentPage.drawText(motivo, { x: 50, y: yPosition, size: fontSize, font, maxWidth: 495 }); return yPosition - 40 })
-
-  currentPage.drawText('ANOMALÍAS DETECTADAS', {
-    x: 50, y: yPosition, size: 14, font: boldFont,
-  })
-  yPosition -= 25
-
-  for (const anomaly of data.anomalies) {
-    if (yPosition < 100) {
-      currentPage = pdfDoc.addPage([595.28, 841.89])
-      yPosition = height - 50
-      currentPage.drawText('ANOMALÍAS DETECTADAS (continuación)', {
-        x: 50, y: yPosition, size: 14, font: boldFont,
+    for (const line of lines) {
+      ensureSpace(lineHeight)
+      currentPage.drawText(line, {
+        x: LEFT + indent,
+        y: yPosition,
+        size,
+        font: activeFont,
+        ...(options.color !== undefined ? { color: options.color } : {}),
+        lineHeight,
       })
-      yPosition -= 25
+      yPosition -= lineHeight
     }
-
-    currentPage.drawText(`• ${escapeXml(anomaly.type.replace('_', ' ').toUpperCase())}: ${escapeXml(anomaly.title)}`, {
-      x: 50, y: yPosition, size: 10, font: boldFont,
-    })
-    yPosition -= 15
-
-    currentPage.drawText(`  ${escapeXml(anomaly.description || '')}`, {
-      x: 50, y: yPosition, size: 9, font, maxWidth: 495,
-    })
-    yPosition -= 12
-
-    currentPage.drawText(`  Evidencia: ${escapeXml(evidenceLine(anomaly) || 'Ver detalle en el reporte')}`, {
-      x: 50, y: yPosition, size: 8, font, maxWidth: 495,
-    })
-    yPosition -= 12
-
-    currentPage.drawText(`  Monto: ${formatCLP(anomaly.recoverableAmount)}`, {
-      x: 50, y: yPosition, size: 10, font,
-    })
-    yPosition -= 20
+    yPosition -= options.gapAfter ?? 6
   }
 
-  yPosition -= 20
-  currentPage.drawText(`TOTAL A RECUPERAR: ${formatCLP(totalRecoverable)}`, {
-    x: 50, y: yPosition, size: 14, font: boldFont, color: rgb(0.2, 0.4, 0.8),
+  function drawHeading(title: string): void {
+    ensureSpace(36)
+    drawWrapped(title, { fontRef: boldFont, size: 13, gapAfter: 10 })
+  }
+
+  const ink = rgb(0.08, 0.09, 0.12)
+  const muted = rgb(0.22, 0.22, 0.24)
+  const accent = rgb(0.12, 0.25, 0.65)
+
+  drawWrapped('CARTA DE RECLAMO FORMAL', { fontRef: boldFont, size: 18, color: ink, gapAfter: 10 })
+  drawWrapped(`Fecha: ${data.date}`, { fontRef: boldFont, size: 11, gapAfter: 18 })
+
+  drawHeading('DATOS DEL RECLAMANTE')
+  drawWrapped(`Nombre: ${data.userName || 'No especificado'}`, { size: 11, gapAfter: 3 })
+  drawWrapped(`RUT: ${data.rut || 'No especificado'}`, { size: 11, gapAfter: 3 })
+  drawWrapped(`Empresa: ${data.businessName || 'No especificado'}`, { size: 11, gapAfter: 14 })
+
+  drawHeading('DATOS DEL BANCO')
+  drawWrapped(`Banco: ${data.bankName ?? data.analysis.bank ?? ''}`, { size: 11, gapAfter: 3 })
+  drawWrapped(`Período: ${data.analysis.period_start || 'N/A'} al ${data.analysis.period_end || 'N/A'}`, { size: 11, gapAfter: 14 })
+
+  drawHeading('MOTIVO DEL RECLAMO')
+  drawWrapped(
+    'Por medio de la presente, me dirijo a Uds. para formular reclamo formal por cobros indebidos detectados en el estado de cuenta correspondiente al período antes mencionado.',
+    { size: 11, gapAfter: 16 }
+  )
+
+  drawHeading('ANOMALÍAS DETECTADAS')
+
+  for (let index = 0; index < data.anomalies.length; index++) {
+    const anomaly = data.anomalies[index]
+    // Evita títulos huérfanos al final de página.
+    ensureSpace(96)
+    drawWrapped(`${index + 1}. ${anomaly.type.replace(/_/g, ' ').toUpperCase()}: ${anomaly.title}`, {
+      fontRef: boldFont,
+      size: 10.5,
+      color: ink,
+      gapAfter: 4,
+    })
+    drawWrapped(anomaly.description || '', { size: 9.5, color: ink, indent: 10, gapAfter: 4 })
+    drawWrapped(`Evidencia: ${evidenceLine(anomaly) || 'Ver detalle en el reporte'}`, {
+      size: 9,
+      color: muted,
+      indent: 10,
+      gapAfter: 4,
+    })
+    drawWrapped(`Monto a reclamar: ${formatCLP(anomaly.recoverableAmount)}`, {
+      fontRef: boldFont,
+      size: 10,
+      color: ink,
+      indent: 10,
+      gapAfter: 14,
+    })
+  }
+
+  ensureSpace(70)
+  drawWrapped(`TOTAL A RECUPERAR: ${formatCLP(totalRecoverable)}`, {
+    fontRef: boldFont,
+    size: 13,
+    color: accent,
+    gapAfter: 18,
   })
-  yPosition -= 50
 
-  currentPage.drawText('SOLICITUD', {
-    x: 50, y: yPosition, size: 14, font: boldFont,
+  drawHeading('SOLICITUD')
+  drawWrapped(
+    `En virtud de lo expuesto, solicito formalmente la devolución de la suma de ${formatCLP(totalRecoverable)}, correspondiente a cargos indebidos, comisiones duplicadas y/o errores en el cobro de cuotas detectados en el análisis de mi estado de cuenta.`,
+    { size: 11, gapAfter: 14 }
+  )
+  drawWrapped('Asimismo, solicito que se adopten las medidas necesarias para evitar que estas situaciones se repitan en el futuro.', {
+    size: 11,
+    gapAfter: 20,
   })
-  yPosition -= 20
 
-  const solicitud = `En virtud de lo expuesto, solicito formalmente la devolución de la suma de ${formatCLP(totalRecoverable)}, correspondiente a cargos indebidos, comisiones duplicadas y/o errores en el cobro de cuotas detectados en el análisis de mi estado de cuenta.`
-  drawOrNewPage((_p) => { currentPage.drawText(solicitud, { x: 50, y: yPosition, size: fontSize, font, maxWidth: 495 }); return yPosition - 40 })
+  ensureSpace(90)
+  drawWrapped('Sin otro particular, saluda atentamente,', { size: 11, gapAfter: 10 })
+  drawWrapped(data.userName || 'Firma', { fontRef: boldFont, size: 11, gapAfter: 3 })
+  drawWrapped(`RUT: ${data.rut || 'No especificado'}`, { size: 11, gapAfter: 3 })
+  drawWrapped(`Empresa: ${data.businessName || 'No especificado'}`, { size: 11, gapAfter: 12 })
 
-  drawOrNewPage((_p) => { currentPage.drawText('Sin otro particular, saluda atentamente,', { x: 50, y: yPosition, size: fontSize, font }); return yPosition - 30 })
-
-  drawOrNewPage((_p) => { currentPage.drawText(escapeXml(data.userName || 'Firma'), { x: 50, y: yPosition, size: fontSize, font: boldFont }); return yPosition - 18 })
-  drawOrNewPage((_p) => { currentPage.drawText(`RUT: ${escapeXml(data.rut || 'No especificado')}`, { x: 50, y: yPosition, size: fontSize, font }); return yPosition - 18 })
-  drawOrNewPage((_p) => { currentPage.drawText(`Empresa: ${escapeXml(data.businessName || 'No especificado')}`, { x: 50, y: yPosition, size: fontSize, font }); return yPosition - 30 })
-
-  currentPage.drawText('Este documento fue generado automáticamente por CobroDetector.cl', {
-    x: 50, y: 30, size: 8, font, color: rgb(0.5, 0.5, 0.5),
+  ensureSpace(24)
+  drawWrapped('Este documento fue generado automáticamente por CobroDetector.cl', {
+    size: 8,
+    color: muted,
+    gapAfter: 0,
   })
 
   const pdfBytes = await pdfDoc.save()
-  return Buffer.from(pdfBytes)
+  return new Uint8Array(pdfBytes)
 }

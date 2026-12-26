@@ -1,8 +1,7 @@
 'use client'
 
-import { FileDown, Loader2 } from 'lucide-react'
-import { useState } from 'react'
-import { toast } from 'sonner'
+import { AlertCircle, CheckCircle2, FileDown, Loader2, RotateCcw } from 'lucide-react'
+import { useId, useState } from 'react'
 import { formatCLP, getAnomalyTypeLabel, getSeverityLabel } from '@/lib/utils'
 import { escapeXml } from '@/lib/security'
 import { SEVERITY } from '@/lib/constants'
@@ -18,12 +17,19 @@ interface Props {
   analysis: Analysis
   anomalies: DetectedAnomaly[]
   transactions: ParsedTransaction[]
-  /** Texto del botón (la barra fija de móvil dice "Descargar reporte"). */
+  /** Texto del botón (por defecto "Descargar carta"). */
   label?: string
-  /** Oculta el selector de formato: en móvil solo se ofrece PDF. */
+  /** Oculta el selector de formato: solo se ofrece PDF. */
   hideFormatSelect?: boolean
+  /** `stacked` apila selector y botón a ancho completo (panel de acción del resumen). */
+  layout?: 'inline' | 'stacked'
+  size?: 'default' | 'lg'
   className?: string
+  /** Nombre del reclamante para prellenar la carta (no se envía a telemetría). */
+  claimantName?: string
 }
+
+type DownloadStatus = 'idle' | 'loading' | 'success' | 'error'
 
 function buildTransactionTable(anomaly: DetectedAnomaly, txMap: Map<string, ParsedTransaction>): string {
   const txs = anomaly.transactionRefs
@@ -88,23 +94,45 @@ function getClaimInstructions(type: string): string {
   }
 }
 
+const FORMAT_LABEL: Record<'pdf' | 'docx' | 'html', string> = {
+  pdf: 'PDF',
+  docx: 'Word (DOCX)',
+  html: 'HTML',
+}
+
 export default function DownloadReportButton({
   analysis: baseAnalysis,
   anomalies: allAnomalies,
   transactions,
   label,
   hideFormatSelect = false,
+  layout = 'inline',
+  size = 'default',
   className,
+  claimantName,
 }: Props) {
   const selection = useReportSelection()
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
+  const selectId = `report-format-${uid}`
+  const hintId = `report-hint-${uid}`
+
   const anomalies = allAnomalies.filter((anomaly) => selection.isSelected(anomalyKey(anomaly)))
   const selectedTotal = anomalies.reduce(
     (sum, anomaly) => sum + Math.abs(anomaly.recoverableAmount),
     0
   )
   const analysis = { ...baseAnalysis, recoverable_amount: selectedTotal }
-  const [loading, setLoading] = useState(false)
+
+  const isBackupOnly = allAnomalies.length === 0
+  const hasSelection = isBackupOnly || anomalies.length > 0
+
+  const [status, setStatus] = useState<DownloadStatus>('idle')
   const [format, setFormat] = useState<'pdf' | 'docx' | 'html'>('pdf')
+  const [successFileName, setSuccessFileName] = useState('')
+  const [errorMessage, setErrorMessage] = useState('')
+
+  const loading = status === 'loading'
+  const effectiveFormat: 'pdf' | 'docx' | 'html' = isBackupOnly ? 'html' : format
 
   const generateHTML = () => {
     const totalRecoverable = formatCLP(analysis.recoverable_amount)
@@ -169,7 +197,7 @@ export default function DownloadReportButton({
   .metric-value { font-size: 26px; font-weight: 800; color: #111827; }
   .metric-value.danger { color: #dc2626; }
   .metric-value.success { color: #059669; }
-  .metric-sub { font-size: 11px; color: #9ca3af; margin-top: 2px; }
+  .metric-sub { font-size: 11px; color: #4b5563; margin-top: 2px; }
   .total-banner { background: #dc2626; color: white; border-radius: 12px; padding: 20px 24px; margin: 24px 0; display: flex; justify-content: space-between; align-items: center; }
   .total-banner .label { font-size: 12px; font-weight: 600; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px; }
   .total-banner .label-sub { font-size: 11px; opacity: 0.7; margin-top: 2px; }
@@ -186,8 +214,8 @@ export default function DownloadReportButton({
   .cmf-box { background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 16px 20px; margin-top: 16px; }
   .cmf-box p { font-size: 12px; color: #991b1b; margin: 0; }
   .cmf-box strong { color: #7f1d1d; }
-  .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid #e5e7eb; font-size: 10px; color: #9ca3af; text-align: center; line-height: 1.8; }
-  .footer strong { color: #6b7280; }
+  .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid #e5e7eb; font-size: 10px; color: #6b7280; text-align: center; line-height: 1.8; }
+  .footer strong { color: #374151; }
   @media print { body { padding: 20px 30px; } .cobro { break-inside: avoid; } }
 </style>
 </head>
@@ -195,12 +223,12 @@ export default function DownloadReportButton({
 
 <div class="header">
   <div class="logo"><span style="color:#2563eb;">Cobro</span><span>Detector</span></div>
-  <h1 class="title">Reporte de Cobros Injustificados</h1>
+  <h1 class="title">${isBackupOnly ? 'Informe de Revisión de Cartola' : 'Reporte de Cobros Injustificados'}</h1>
   <div class="subtitle">
     <span>Archivo: <strong>${escapeXml(analysis.file_name)}</strong></span>
-    <span style="color:#d1d5db;">·</span>
+    <span style="color:#6b7280;">·</span>
     <span>Banco: <strong>${escapeXml(analysis.bank ?? 'No detectado')}</strong></span>
-    <span style="color:#d1d5db;">·</span>
+    <span style="color:#6b7280;">·</span>
     <span>Analizado: <strong>${date}</strong></span>
   </div>
 </div>
@@ -219,50 +247,45 @@ export default function DownloadReportButton({
   <div class="metric">
     <div class="metric-label">Estado</div>
     <div class="metric-value success" style="font-size:16px;">Completado ✓</div>
-    <div class="metric-sub">Listo para reclamar</div>
+    <div class="metric-sub">Revisión completada</div>
   </div>
 </div>
 
 ${analysis.ai_summary ? `
 <div class="ai-summary">
-  <div class="ai-label">Análisis IA · Resumen Ejecutivo</div>
+  <div class="ai-label">Resumen del análisis</div>
   <p>${escapeXml(analysis.ai_summary)}</p>
 </div>` : ''}
 
 <div class="total-banner">
   <div>
-    <div class="label">Monto total recuperable estimado</div>
-    <div class="label-sub">Suma de todos los cobros injustificados detectados</div>
+    <div class="label">${isBackupOnly ? 'Monto reclamable en esta cartola' : 'Monto total recuperable estimado'}</div>
+    <div class="label-sub">${isBackupOnly ? 'No se detectaron cobros con criterios de reclamo' : 'Suma de los cobros seleccionados en esta cartola'}</div>
   </div>
   <div class="value">${totalRecoverable}</div>
 </div>
 
+${anomalies.length > 0 ? `
 <div class="section-title">
   Detalle de Cobros a Reclamar
   <span class="section-count">(${anomalies.length} cobro${anomalies.length !== 1 ? 's' : ''})</span>
 </div>
-
 ${cobroCards}
+` : '<p style="font-size:13px;color:#374151;margin:24px 0;">No encontramos cobros injustificados en las transacciones revisadas. Este informe sirve como respaldo de tu revisión periódica.</p>'}
 
 <div class="instructions">
-  <h3>Instrucciones para reclamar en el banco</h3>
+  <h3>Cómo usar este documento</h3>
   <ol>
-    <li><strong>Imprime este reporte</strong> o guárdalo como PDF desde tu navegador (Ctrl+P → Guardar como PDF)</li>
-    <li><strong>Presenta el reclamo</strong> en ${bankChannel}</li>
-    <li><strong>Presenta el reporte</strong> completo. Cada cobro injustificado está listado con su ID, fecha, monto y motivo de reclamo</li>
-    <li><strong>Guarda el comprobante</strong> del reclamo. El banco tiene <strong>10 días hábiles</strong> para responder por ley</li>
-    <li><strong>Si no responden o rechazan</strong> tu reclamo, presenta un caso en <strong>cmfchile.cl</strong> o llamá al <strong>800 700 100</strong></li>
+    <li><strong>Guarda este archivo</strong> como respaldo o guárdalo como PDF desde tu navegador (Ctrl+P o Cmd+P → Guardar como PDF)</li>
+    ${anomalies.length > 0 ? `<li><strong>Presenta el reclamo</strong> en ${escapeXml(bankChannel)} con el detalle de IDs, fechas y montos de este reporte</li>
+    <li><strong>Guarda el comprobante</strong> del reclamo. El banco tiene <strong>10 días hábiles</strong> para responder por ley</li>` : ''}
+    <li><strong>Si más adelante detectas un cobro</strong> o el banco no responde, revisa tu cartola en <strong>cmfchile.cl</strong> o llama al <strong>800 700 100</strong></li>
   </ol>
-</div>
-
-<div class="cmf-box">
-  <p><strong>¿El banco no responde?</strong> La Comisión para el Mercado Financiero (CMF) es el regulador bancario en Chile. Puedes presentar un reclamo en cmfchile.cl adjuntando este reporte como evidencia.</p>
 </div>
 
 <div class="footer">
   <p><strong>CobroDetector</strong> · Reporte generado automáticamente el ${today}</p>
-  <p>La detección de cobros injustificados se basa en reglas de negocio bancario chileno y análisis por inteligencia artificial (Llama 3.1 8B via Groq).</p>
-  <p>ID de análisis: ${escapeXml(analysis.id)} · Este documento no constituye asesoría legal.</p>
+  <p>Este documento es un respaldo de revisión de estado de cuenta y no constituye asesoría legal.</p>
 </div>
 
 </body>
@@ -270,91 +293,200 @@ ${cobroCards}
   }
 
   const handleDownload = async () => {
-    setLoading(true)
+    if (loading || !hasSelection) return
+    setStatus('loading')
+    setErrorMessage('')
+
+    const extension = effectiveFormat === 'docx' ? 'docx' : effectiveFormat
+    const fileName = isBackupOnly
+      ? `informe-revision-${analysis.id.slice(0, 8)}.html`
+      : `reporte-cobros-${analysis.id.slice(0, 8)}.${extension}`
+
     try {
-      const { generatePDFDocument, generateWordDocument } = await import('@/lib/document-generator')
-      const date = new Date(analysis.created_at).toLocaleDateString('es-CL')
+      let blob: Blob
 
-      const letterData = {
-        analysis,
-        anomalies,
-        bankName: analysis.bank ?? undefined,
-        date,
-      }
-
-      if (format === 'pdf') {
-        const buffer = await generatePDFDocument(letterData)
-        const blob = new Blob([buffer.buffer as unknown as BlobPart], { type: 'application/pdf' })
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = `reporte-cobros-${analysis.id.slice(0, 8)}.pdf`
-        a.click()
-        URL.revokeObjectURL(url)
-      } else if (format === 'docx') {
-        const buffer = await generateWordDocument(letterData)
-        const blob = new Blob([buffer.buffer as unknown as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = `reporte-cobros-${analysis.id.slice(0, 8)}.docx`
-        a.click()
-        URL.revokeObjectURL(url)
+      if (effectiveFormat === 'html') {
+        blob = new Blob([generateHTML()], { type: 'text/html;charset=utf-8' })
       } else {
-        const html = generateHTML()
-        const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = `reporte-cobros-${analysis.id.slice(0, 8)}.html`
-        a.click()
-        URL.revokeObjectURL(url)
+        const { generatePDFDocument, generateWordDocument } = await import('@/lib/document-generator')
+        const date = new Date(analysis.created_at).toLocaleDateString('es-CL')
+        const letterData = {
+          analysis,
+          anomalies,
+          bankName: analysis.bank ?? undefined,
+          ...(claimantName ? { userName: claimantName } : {}),
+          date,
+        }
+
+        if (effectiveFormat === 'pdf') {
+          const bytes = await generatePDFDocument(letterData)
+          blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' })
+        } else {
+          const bytes = await generateWordDocument(letterData)
+          blob = new Blob([new Uint8Array(bytes)], {
+            type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          })
+        }
       }
+
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      a.click()
+      URL.revokeObjectURL(url)
+
       // Eventos de éxito real: solo se emiten después de generar el archivo y
-      // disparar la descarga (si la generación lanza, no se emite ninguno).
-      void trackEvent('report_downloaded', { analysis_id: analysis.id, format })
-      void trackEvent('claim_letter_generated', {
-        analysis_id: analysis.id,
-        format,
-        findings: anomalies.length,
-      })
+      // disparar la descarga. Un informe sin hallazgos no es carta de reclamo.
+      void trackEvent('report_downloaded', { analysis_id: analysis.id, format: effectiveFormat })
+      if (!isBackupOnly) {
+        void trackEvent('claim_letter_generated', {
+          analysis_id: analysis.id,
+          format: effectiveFormat,
+          findings: anomalies.length,
+        })
+      }
+
+      setSuccessFileName(fileName)
+      setStatus('success')
     } catch {
-      // Generación fallida: no se emitió ningún evento de éxito.
-      toast.error('No pudimos generar la carta. Intenta nuevamente.')
-    } finally {
-      setLoading(false)
+      // Generación fallida: no se emitió ningún evento de éxito y el usuario
+      // conserva el contexto, la selección y el formato elegido.
+      setStatus('error')
+      setErrorMessage(
+        `No pudimos generar tu archivo ${FORMAT_LABEL[effectiveFormat]}. Tu reporte sigue aquí: revisa tu conexión o prueba otro formato (PDF es el más compatible) y haz clic en «Reintentar descarga».`
+      )
+      // Solo error inline con role="alert" (evita doble anuncio de lector de pantalla).
     }
   }
 
+  const showFormatSelect = !hideFormatSelect && !isBackupOnly
+  const buttonLabel = isBackupOnly
+    ? (label ?? 'Descargar informe de revisión')
+    : `${label ?? 'Descargar carta'} (${anomalies.length})`
+
   return (
-    <div className={`flex flex-wrap items-center gap-2 ${className ?? ''}`}>
-      {hideFormatSelect ? null : (
-        <>
-          <label htmlFor="report-format" className="sr-only">
-            Formato del reporte
-          </label>
-          <select
-            id="report-format"
-            value={format}
-            onChange={(event) => setFormat(event.target.value as 'pdf' | 'docx' | 'html')}
-            disabled={loading}
-            className="h-10 min-w-0 rounded-xl border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60"
+    <div className={layout === 'stacked' ? `flex w-full flex-col gap-2.5 ${className ?? ''}` : `flex flex-col gap-2.5 ${className ?? ''}`}>
+      <div className={layout === 'stacked' ? 'flex w-full flex-col gap-2' : 'flex flex-wrap items-center gap-2'}>
+        {showFormatSelect ? (
+          layout === 'stacked' ? (
+            <div className="flex w-full items-center justify-between gap-2">
+              <label htmlFor={selectId} className="text-xs font-medium text-muted-foreground">
+                Formato del reporte
+              </label>
+              <select
+                id={selectId}
+                value={format}
+                onChange={(event) => {
+                  setFormat(event.target.value as 'pdf' | 'docx' | 'html')
+                  if (status === 'error') {
+                    setStatus('idle')
+                    setErrorMessage('')
+                  }
+                }}
+                disabled={loading}
+                aria-describedby={!hasSelection || status === 'error' || status === 'success' ? hintId : undefined}
+                className="h-9 min-w-0 rounded-lg border border-input bg-card px-2.5 text-xs font-medium text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              >
+                <option value="pdf">PDF</option>
+                <option value="docx">Word (DOCX)</option>
+                <option value="html">HTML</option>
+              </select>
+            </div>
+          ) : (
+            <>
+              <label htmlFor={selectId} className="sr-only">
+                Formato del reporte
+              </label>
+              <select
+                id={selectId}
+                value={format}
+                onChange={(event) => {
+                  setFormat(event.target.value as 'pdf' | 'docx' | 'html')
+                  if (status === 'error') {
+                    setStatus('idle')
+                    setErrorMessage('')
+                  }
+                }}
+                disabled={loading}
+                aria-describedby={!hasSelection || status === 'error' || status === 'success' ? hintId : undefined}
+                className="h-10 min-w-0 rounded-xl border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              >
+                <option value="pdf">PDF</option>
+                <option value="docx">Word (DOCX)</option>
+                <option value="html">HTML</option>
+              </select>
+            </>
+          )
+        ) : null}
+        <Button
+          onClick={() => void handleDownload()}
+          disabled={loading || !hasSelection}
+          variant="default"
+          size={size}
+          aria-busy={loading}
+          aria-describedby={!hasSelection || status !== 'idle' ? hintId : undefined}
+          className={layout === 'stacked' ? 'w-full' : undefined}
+        >
+          {loading ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <FileDown className="h-4 w-4" aria-hidden="true" />
+          )}
+          {loading ? `Generando ${FORMAT_LABEL[effectiveFormat]}…` : buttonLabel}
+        </Button>
+      </div>
+
+      {/* Live region persistente para carga, éxito y guía de selección (WCAG 4.1.3). */}
+      <div id={hintId} role="status" aria-live="polite" className="empty:hidden">
+        {loading ? (
+          <p className="flex items-center gap-2 rounded-xl border border-border bg-secondary/40 px-3 py-2 text-xs text-foreground">
+            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" aria-hidden="true" />
+            Generando tu documento en tu navegador. No cierres ni recargues esta pestaña.
+          </p>
+        ) : status === 'success' ? (
+          <div className="rounded-xl border border-success-200 bg-success-50 px-3 py-2.5 text-xs text-success-700 dark:border-success-500/25 dark:bg-success-500/10 dark:text-success-500">
+            <p className="flex items-start gap-2 font-semibold">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success-600 dark:text-success-500" aria-hidden="true" />
+              Descarga iniciada
+            </p>
+            <p className="mt-1 leading-relaxed">Guardamos «{successFileName}». Revisa tu carpeta de Descargas; puedes volver a descargarlo o cambiar el formato cuando quieras.</p>
+          </div>
+        ) : !hasSelection ? (
+          <div className="rounded-xl border border-border bg-secondary/40 px-3 py-2.5 text-xs leading-relaxed text-foreground">
+            <p>No seleccionaste hallazgos para incluir. La carta necesita al menos uno.</p>
+            <button
+              type="button"
+              onClick={selection.selectAll}
+              className="mt-1.5 inline-flex items-center rounded-md px-1 py-0.5 font-semibold text-primary underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Incluir todos los hallazgos
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Error inline persistente (no solo toast): no redirige ni pierde contexto. */}
+      {status === 'error' && !loading ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-xs text-danger-700 dark:border-danger-500/25 dark:bg-danger-500/10 dark:text-danger-500"
+        >
+          <p className="flex items-start gap-2 font-semibold">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            Error al generar el documento
+          </p>
+          <p className="mt-1 leading-relaxed">{errorMessage}</p>
+          <button
+            type="button"
+            onClick={() => void handleDownload()}
+            className="mt-2.5 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-danger-200 bg-card px-3 font-semibold text-danger-700 transition-colors hover:bg-danger-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-600 dark:border-danger-500/30 dark:text-danger-500 dark:hover:bg-danger-500/15"
           >
-            <option value="pdf">PDF</option>
-            <option value="docx">Word (DOCX)</option>
-            <option value="html">HTML</option>
-          </select>
-        </>
-      )}
-      <Button
-        onClick={handleDownload}
-        disabled={loading || anomalies.length === 0}
-        variant="default"
-        size="default"
-      >
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileDown className="h-4 w-4" aria-hidden="true" />}
-        {label ?? 'Descargar carta'} ({anomalies.length})
-      </Button>
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            Reintentar descarga
+          </button>
+        </div>
+      ) : null}
     </div>
   )
 }

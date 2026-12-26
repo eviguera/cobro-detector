@@ -101,11 +101,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <PostHogProvider>
             <RouteFocus />
             {children}
+            {/* Sin richColors: la paleta rich de sonner tiene texto de título con contraste
+                4.25:1 (< 4.5:1 AA, axe color-contrast serious). Usamos tokens del tema. */}
             <Toaster
-              richColors
+              theme="system"
               position="top-right"
               toastOptions={{
-                className: 'font-sans',
+                className: 'font-sans !bg-card !text-foreground !border-border',
                 duration: 4500,
               }}
             />
