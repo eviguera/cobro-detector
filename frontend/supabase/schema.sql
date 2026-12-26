@@ -311,6 +311,7 @@ CREATE INDEX IF NOT EXISTS idx_anomalies_user_id       ON anomalies(user_id);
 CREATE INDEX IF NOT EXISTS idx_anomalies_analysis_id   ON anomalies(analysis_id);
 CREATE INDEX IF NOT EXISTS idx_anomalies_type_status   ON anomalies(type, status);
 CREATE INDEX IF NOT EXISTS idx_anomalies_user_created  ON anomalies(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS anomalies_user_created_idx  ON public.anomalies (user_id, created_at DESC);
 
 -- credits
 CREATE INDEX IF NOT EXISTS idx_credits_user_id         ON credits(user_id);
@@ -324,6 +325,7 @@ CREATE INDEX IF NOT EXISTS idx_orders_status           ON orders(status);
 CREATE INDEX IF NOT EXISTS idx_orders_created_at       ON orders(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_company_id       ON orders(company_id);
 CREATE INDEX IF NOT EXISTS idx_orders_user_created     ON orders(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS orders_user_created_idx     ON public.orders (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS orders_mp_preference_id_idx ON orders(mp_preference_id);
 CREATE INDEX IF NOT EXISTS orders_mp_payment_id_idx    ON orders(mp_payment_id);
 
@@ -759,6 +761,7 @@ GRANT EXECUTE ON FUNCTION public.add_credits(UUID, INTEGER) TO service_role;
 
 -- Confirmación atómica de pago: CAS de orden + acreditación en la misma transacción.
 -- Evita orden pagada sin créditos si falla la acreditación (webhook debe reintentar).
+-- Definición final alineada con 20261123000000_db_hardening_fixes.sql (search_path='' y sin reacreditar 'paid').
 CREATE OR REPLACE FUNCTION public.confirm_order_paid(
   p_order_id UUID,
   p_mp_payment_id TEXT,
@@ -768,13 +771,13 @@ CREATE OR REPLACE FUNCTION public.confirm_order_paid(
 ) RETURNS BOOLEAN
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = 'public'
+SET search_path = ''
 AS $$
 DECLARE
   v_user UUID;
   v_credits INTEGER;
 BEGIN
-  UPDATE orders
+  UPDATE public.orders
      SET status = 'paid',
          mp_payment_id = p_mp_payment_id,
          mp_status = p_mp_status,
@@ -853,26 +856,27 @@ BEGIN
   -- HARDENED (2026-11): registro/config de webhooks salientes solo vía backend (la firma HMAC del webhook es secreto compartido).
 END $$;
 
-CREATE OR REPLACE FUNCTION dispatch_outgoing_webhooks()
+CREATE OR REPLACE FUNCTION public.dispatch_outgoing_webhooks()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY INVOKER
-SET search_path = 'public'
+SET search_path = ''
 AS $$
 DECLARE
   wh RECORD;
 BEGIN
-  IF NEW.status = 'completed' AND (OLD.status IS NULL OR OLD.status != 'completed') THEN
+  IF NEW.status = 'completed' AND (OLD.status IS NULL OR OLD.status <> 'completed') THEN
     FOR wh IN
-      SELECT * FROM outgoing_webhooks
-      WHERE user_id = NEW.user_id AND is_active = true AND 'analysis.completed' = ANY(events)
+      SELECT w.id
+        FROM public.outgoing_webhooks w
+       WHERE w.user_id = NEW.user_id
+         AND w.is_active = true
+         AND 'analysis.completed' = ANY(w.events)
     LOOP
-      -- HARDENED (2026-11-23): el secreto HMAC NO viaja por pg_notify.
-      -- El canal es global; url/secret se consultan con service_role.
       PERFORM pg_notify('outgoing_webhook', jsonb_build_object(
+        'event', 'analysis.completed',
         'webhook_id', wh.id,
         'analysis_id', NEW.id,
-        'event', 'analysis.completed',
         'timestamp', NOW()
       )::text);
     END LOOP;
@@ -1333,7 +1337,10 @@ GRANT EXECUTE ON FUNCTION public.charge_analysis_credit(UUID, UUID) TO service_r
 
 -- Reembolso: tambien cubre créditos de empresa.
 CREATE OR REPLACE FUNCTION public.refund_analysis_credit(p_analysis_id UUID)
-RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
 AS $$
 DECLARE
   v_user UUID;
@@ -1344,18 +1351,27 @@ BEGIN
     FROM public.analyses
    WHERE id = p_analysis_id AND credit_consumed_at IS NOT NULL
    FOR UPDATE;
-  IF NOT FOUND THEN RETURN FALSE; END IF;
+
+  IF NOT FOUND THEN
+    RETURN FALSE;
+  END IF;
 
   IF v_company IS NULL THEN
     PERFORM public.add_credits(v_user, 1);
   ELSE
-    UPDATE public.credits SET used = used - 1, updated_at = NOW()
+    UPDATE public.credits
+       SET used = used - 1, updated_at = NOW()
      WHERE user_id = v_user AND company_id = v_company AND used > 0;
     GET DIAGNOSTICS v_rows = ROW_COUNT;
-    IF v_rows = 0 THEN RETURN FALSE; END IF;
+    IF v_rows = 0 THEN
+      RETURN FALSE;
+    END IF;
   END IF;
 
-  UPDATE public.analyses SET credit_consumed_at = NULL WHERE id = p_analysis_id;
+  UPDATE public.analyses
+     SET credit_consumed_at = NULL
+   WHERE id = p_analysis_id;
+
   RETURN TRUE;
 END;
 $$;
@@ -1363,7 +1379,10 @@ REVOKE EXECUTE ON FUNCTION public.refund_analysis_credit(UUID) FROM PUBLIC, anon
 GRANT EXECUTE ON FUNCTION public.refund_analysis_credit(UUID) TO service_role;
 
 -- Hardening de grants.
+-- 20261109_security_hardening.sql + 20261123000000_db_hardening_fixes.sql.
+REVOKE INSERT, UPDATE, DELETE ON public.credits FROM authenticated, anon;
 REVOKE INSERT, DELETE ON public.profiles FROM authenticated, anon;
+DROP POLICY IF EXISTS profiles_insert_own ON public.profiles;
 REVOKE EXECUTE ON FUNCTION public.cleanup_old_api_logs() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.cleanup_old_api_logs() TO service_role;
 REVOKE EXECUTE ON FUNCTION public.handle_referral_signup() FROM PUBLIC, anon, authenticated;
